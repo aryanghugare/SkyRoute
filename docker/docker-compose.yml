@@ -1,0 +1,96 @@
+# SkyRoute infrastructure for local development.
+# One Postgres server with a separate database per service, plus Kafka, Redis and Mailpit.
+# Usage:  cp docker/.env.example docker/.env   (set your own password)
+#         docker compose -f docker/docker-compose.yml --env-file docker/.env up -d
+#
+# Host ports avoid the defaults (5432, 9092, 6379, 1025, 8025) so this stack can run
+# next to a local Postgres/Redis/Kafka or another project's containers.
+
+name: skyroute
+
+services:
+
+  # ---------------- PostgreSQL ----------------
+  # A single server keeps memory use low; init-databases.sql creates one database per service.
+  postgres:
+    image: postgres:16
+    container_name: skyroute-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in docker/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in docker/.env}
+    ports: ["127.0.0.1:5450:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    networks: [skyroute-net]
+
+  # ---------------- Redis ----------------
+  # Cache (airports, airlines, fares) and the logout token blacklist; later also seat holds.
+  # noeviction: never silently drop keys (a dropped seat hold would free a seat by mistake).
+  redis:
+    image: redis:7.4-alpine
+    container_name: skyroute-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 160m
+    networks: [skyroute-net]
+
+  # ---------------- Kafka (KRaft mode, no ZooKeeper) ----------------
+  kafka:
+    image: apache/kafka:4.1.1
+    container_name: skyroute-kafka
+    restart: unless-stopped
+    ports: ["127.0.0.1:9095:9095"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # EXTERNAL = services running on my machine (localhost:9095)
+      # INTERNAL = services running inside Docker (kafka:29092)
+      KAFKA_LISTENERS: EXTERNAL://0.0.0.0:9095,INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9095,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9095 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+    networks: [skyroute-net]
+
+  # ---------------- Mailpit ----------------
+  # Fake SMTP server for local development: catches every email, web inbox at http://localhost:8026
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: skyroute-mailpit
+    restart: unless-stopped
+    ports: ["127.0.0.1:1026:1025", "127.0.0.1:8026:8025"]
+    networks: [skyroute-net]
+
+networks:
+  skyroute-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  kafka-data:
