@@ -195,10 +195,11 @@ Each consumer uses its own consumer group, so every service gets its own copy of
 | `ROLE_AIRLINE_OWNER` | Manage their own airline's aircraft, flights, schedules, seat maps, fares and add-ons; see their bookings |
 | `ROLE_SYSTEM_ADMIN` | Approve / suspend / ban airlines; manage cities and airports |
 
-1. `POST /auth/login` returns a JWT (user id, email, role, expiry).
+1. `POST /auth/login` returns a JWT (token id, user id, email, role, expiry).
 2. The client sends `Authorization: Bearer <token>`.
 3. The gateway checks the signature and expiry and forwards `X-User-Id`, `X-User-Email` and `X-User-Role` to the services.
-4. Services check roles again for protected actions. Logging out adds the token to a Redis blacklist until it expires.
+4. Services check roles again for protected actions. `POST /auth/logout` adds the token's id to a Redis blacklist until it expires.
+5. Nobody can sign up as a system admin: user-service creates the first one from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
 ---
 
@@ -236,8 +237,9 @@ Results will be added here only once they are implemented and measured.
 ## Build status
 
 - [x] Repository setup, parent POM and modules, Docker Compose for PostgreSQL, Kafka, Redis and Mailpit
-- [ ] Service registry, config server, common library, API gateway
-- [ ] user-service, location-service
+- [x] Service registry, config server, common library, API gateway
+- [x] user-service
+- [ ] location-service
 - [ ] airline-core-service, flight-ops-service
 - [ ] seat-service
 - [ ] pricing-service, ancillary-service
@@ -263,7 +265,7 @@ Maven is not required: use the included Maven wrapper (`./mvnw`).
 ### Start the infrastructure
 
 ```bash
-cp docker/.env.example docker/.env      # then set your own password
+cp docker/.env.example docker/.env      # then set your own passwords and JWT_SECRET
 docker compose -f docker/docker-compose.yml --env-file docker/.env up -d
 ```
 
@@ -284,7 +286,25 @@ These ports are chosen so they do not clash with a local PostgreSQL, Redis or Ka
 ./mvnw clean verify
 ```
 
-Instructions for running the services and the frontend will be added as they are built.
+### Run the services
+
+Run each one in its own terminal, from the repository root and in this order. Wait until the config server is up before starting the others.
+
+```bash
+set -a; source docker/.env; set +a      # in every terminal: loads the secrets
+
+java -jar cloud/service-registry/target/service-registry-0.0.1-SNAPSHOT.jar
+java -jar cloud/config-server/target/config-server-0.0.1-SNAPSHOT.jar
+java -jar cloud/api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar
+java -jar services/user-service/target/user-service-0.0.1-SNAPSHOT.jar
+```
+
+The API is then at http://localhost:8080 and the Eureka dashboard at http://localhost:8761. Each service documents its own endpoints with Swagger UI, e.g. http://localhost:8081/swagger-ui.html. A new service can take up to a minute to become reachable through the gateway.
+
+```bash
+curl -X POST localhost:8080/auth/signup -H 'Content-Type: application/json' \
+  -d '{"fullName":"Asha Rao","email":"asha@example.com","password":"secret-123","role":"ROLE_CUSTOMER"}'
+```
 
 ---
 
@@ -296,6 +316,9 @@ All secrets come from environment variables (see [`docker/.env.example`](docker/
 |---|---|---|
 | `DB_USERNAME`, `DB_PASSWORD` | all services with a database | PostgreSQL credentials |
 | `JWT_SECRET` | api-gateway, user-service | HS256 signing key (32+ bytes) |
+| `JWT_EXPIRATION` | user-service | Token lifetime (default `12h`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | user-service | First system admin, created on startup if missing |
+| `CORS_ALLOWED_ORIGINS` | api-gateway | Frontend addresses (default `http://localhost:5173`) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | payment-service | Razorpay **test** keys (`rzp_test_…`) |
 | `RAZORPAY_WEBHOOK_SECRET` | payment-service | Webhook signature check |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | notification-service | SMTP (defaults to local Mailpit) |

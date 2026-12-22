@@ -8,9 +8,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.LinkedHashMap;
@@ -32,6 +35,24 @@ public class GlobalExceptionHandler {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(e -> fieldErrors.putIfAbsent(e.getField(), e.getDefaultMessage()));
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", req, fieldErrors);
+    }
+
+    /** A checked request parameter (e.g. size=1000) or an element of a list in the body is invalid. */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameters(HandlerMethodValidationException ex,
+                                                          HttpServletRequest req) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        for (ParameterValidationResult result : ex.getParameterValidationResults()) {
+            if (result instanceof ParameterErrors element) {
+                String prefix = element.getContainerIndex() == null ? "" : "[" + element.getContainerIndex() + "].";
+                element.getFieldErrors()
+                        .forEach(e -> fieldErrors.putIfAbsent(prefix + e.getField(), e.getDefaultMessage()));
+            } else {
+                result.getResolvableErrors().forEach(e -> fieldErrors.putIfAbsent(
+                        result.getMethodParameter().getParameterName(), e.getDefaultMessage()));
+            }
+        }
         return build(HttpStatus.BAD_REQUEST, "Validation failed", req, fieldErrors);
     }
 

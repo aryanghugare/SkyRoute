@@ -1,0 +1,18 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5450}/skyroute_user
+
+skyroute:
+  jwt:
+    # Must be the same secret the gateway verifies with.
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:12h}
+  # First system admin, created on startup if missing. Leave empty to skip.
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  security:
+    public-paths: /auth/**
