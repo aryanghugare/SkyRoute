@@ -1,0 +1,17 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5450}/skyroute_location
+
+skyroute:
+  security:
+    # Anyone can look up cities and airports; changing them needs a system admin.
+    public-get-paths: /api/cities/**, /api/airports/**
+
+management:
+  health:
+    # Redis is only a cache here: without it the database answers.
+    redis:
+      enabled: false

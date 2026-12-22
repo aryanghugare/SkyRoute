@@ -17,6 +17,7 @@
     <!-- modules are added as they are built -->
     <modules>
         <module>user-service</module>
+        <module>location-service</module>
     </modules>
 
     <!-- What every service needs; each module adds its own on top -->
