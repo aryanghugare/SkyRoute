@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: api-gateway
+  config:
+    # Port, CORS, circuit breakers etc. come from config-repo/api-gateway.yml. Not optional:
+    # a gateway without its settings should fail at startup, not run half-configured.
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
