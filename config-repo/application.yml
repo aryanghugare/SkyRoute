@@ -1,0 +1,47 @@
+# Shared configuration, served to every service by the config server.
+# Settings for one service go in <service-name>.yml next to this file.
+# Never put secrets here: reference environment variables instead, e.g. ${DB_PASSWORD}.
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    # Refresh the service list every 5s (default 30s) so new instances are found quickly.
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+
+spring:
+  # Each service sets its own spring.datasource.url: one database per service.
+  datasource:
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    # Load what a response needs inside the service layer, not lazily while writing JSON.
+    open-in-view: false
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      timeout: 500ms
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9095}
+
+  # Feign: give up on a slow service instead of keeping the caller waiting.
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
