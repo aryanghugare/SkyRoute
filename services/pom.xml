@@ -18,6 +18,7 @@
     <modules>
         <module>user-service</module>
         <module>location-service</module>
+        <module>airline-core-service</module>
     </modules>
 
     <!-- What every service needs; each module adds its own on top -->

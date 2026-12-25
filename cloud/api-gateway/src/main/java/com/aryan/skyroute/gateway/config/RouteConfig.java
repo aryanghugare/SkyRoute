@@ -50,6 +50,8 @@ public class RouteConfig {
                 .and(serviceRoute("locations-admin", "location-service", Access.ADMIN,
                         paths("/api/cities/**", "/api/airports/**")))
                 .and(serviceRoute("flight-search", "flight-ops-service", Access.PUBLIC, GET("/api/flights/search")))
+                .and(serviceRoute("airline-filter", "airline-core-service", Access.PUBLIC,
+                        GET("/api/airlines/dropdown")))
 
                 .and(serviceRoute("airline-core", "airline-core-service", Access.AUTHENTICATED,
                         paths("/api/airlines/**", "/api/aircrafts/**")))

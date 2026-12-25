@@ -1,0 +1,11 @@
+server:
+  port: 8083
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5450}/skyroute_airline_core
+
+skyroute:
+  security:
+    # The airline filter on the search page works without a login.
+    public-get-paths: /api/airlines/dropdown

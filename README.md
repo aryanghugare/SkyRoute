@@ -239,7 +239,8 @@ Results will be added here only once they are implemented and measured.
 - [x] Repository setup, parent POM and modules, Docker Compose for PostgreSQL, Kafka, Redis and Mailpit
 - [x] Service registry, config server, common library, API gateway
 - [x] user-service, location-service
-- [ ] airline-core-service, flight-ops-service
+- [x] airline-core-service
+- [ ] flight-ops-service
 - [ ] seat-service
 - [ ] pricing-service, ancillary-service
 - [ ] booking-service, payment-service (Razorpay)
@@ -297,6 +298,7 @@ java -jar cloud/config-server/target/config-server-0.0.1-SNAPSHOT.jar
 java -jar cloud/api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar
 java -jar services/user-service/target/user-service-0.0.1-SNAPSHOT.jar
 java -jar services/location-service/target/location-service-0.0.1-SNAPSHOT.jar
+java -jar services/airline-core-service/target/airline-core-service-0.0.1-SNAPSHOT.jar
 ```
 
 The API is then at http://localhost:8080 and the Eureka dashboard at http://localhost:8761. Each service documents its own endpoints with Swagger UI, e.g. http://localhost:8081/swagger-ui.html. A new service can take up to a minute to become reachable through the gateway.
