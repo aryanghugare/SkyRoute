@@ -19,6 +19,10 @@ public interface AirlineClient {
     @GetMapping("/internal/airlines/by-owner/{ownerId}")
     AirlineResponse getAirlineByOwner(@PathVariable("ownerId") Long ownerId);
 
+    /** Airlines that may sell right now; alliance is optional. */
+    @GetMapping("/internal/airlines/active-ids")
+    List<Long> getActiveAirlineIds(@RequestParam(name = "alliance", required = false) String alliance);
+
     @GetMapping("/internal/aircraft/{id}")
     AircraftResponse getAircraft(@PathVariable("id") Long id);
 

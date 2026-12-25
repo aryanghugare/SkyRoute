@@ -170,7 +170,7 @@ If the payment fails, payment-service publishes `payment.failed` and booking-ser
 1. The gateway routes `GET /api/flights/search` to flight-ops-service.
 2. Airline and alliance filters are resolved through airline-core-service.
 3. Flight instances are filtered in the database with JPA Specifications (airports, date, passengers, cabin, duration, time window).
-4. The cheapest fare for every result is fetched from pricing-service in **one batch call**, then the price filter and sorting are applied.
+4. The cheapest fare for every result is fetched from pricing-service in **one batch call**, then the price filter and sorting are applied. If pricing-service is down, flights are still shown, without prices.
 
 ---
 
@@ -240,8 +240,7 @@ Results will be added here only once they are implemented and measured.
 - [x] Service registry, config server, common library, API gateway
 - [x] user-service, location-service
 - [x] airline-core-service
-- [x] flight-ops-service: flights, schedules, departures
-- [ ] Flight search
+- [x] flight-ops-service: flights, schedules, departures and search (prices follow with pricing-service)
 - [ ] seat-service
 - [ ] pricing-service, ancillary-service
 - [ ] booking-service, payment-service (Razorpay)

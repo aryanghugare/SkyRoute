@@ -29,12 +29,14 @@ public class GlobalExceptionHandler {
         return build(ex.getStatus(), ex.getMessage(), req, null);
     }
 
-    /** @Valid failed on a request body: say which fields are wrong. */
+    /** @Valid failed on a request body or on search filters: say which fields are wrong. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest req) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
-                .forEach(e -> fieldErrors.putIfAbsent(e.getField(), e.getDefaultMessage()));
+                .forEach(e -> fieldErrors.putIfAbsent(e.getField(),
+                        // e.g. ?passengers=abc: Spring's own text contains Java class names
+                        e.isBindingFailure() ? "Invalid value" : e.getDefaultMessage()));
         return build(HttpStatus.BAD_REQUEST, "Validation failed", req, fieldErrors);
     }
 
