@@ -42,6 +42,14 @@ public class FlightSearchService {
 
     public PageResponse<FlightInstanceResponse> search(FlightSearchRequest request) {
         List<FlightInstance> matches = findOnSale(request);
+        // A departure that is missing here has no seats in this cabin. If seat-service is down, all
+        // matches are shown; the booking checks the seats again anyway.
+        Optional<Map<Long, Long>> free = assembler.freeSeats(matches, request.cabinClass());
+        if (free.isPresent()) {
+            Map<Long, Long> seats = free.get();
+            matches = matches.stream()
+                    .filter(i -> seats.getOrDefault(i.getId(), 0L) >= request.passengers()).toList();
+        }
         Map<Long, FareResponse> fares = Map.of();
         if (!matches.isEmpty()) {
             Optional<Map<Long, FareResponse>> found = lowestFares(matches, request);
@@ -55,7 +63,7 @@ public class FlightSearchService {
         List<FlightInstance> page = matches.stream()
                 .skip((long) request.page() * request.size()).limit(request.size()).toList();
         Map<Long, FareResponse> fareByFlight = fares;
-        List<FlightInstanceResponse> content = assembler.toInstances(page).stream()
+        List<FlightInstanceResponse> content = assembler.toInstances(page, free.orElse(Map.of())).stream()
                 .map(i -> i.toBuilder().lowestFare(fareByFlight.get(i.flightId())).build()).toList();
         int totalPages = Math.ceilDiv(matches.size(), request.size());
         return new PageResponse<>(content, request.page(), request.size(), matches.size(), totalPages);

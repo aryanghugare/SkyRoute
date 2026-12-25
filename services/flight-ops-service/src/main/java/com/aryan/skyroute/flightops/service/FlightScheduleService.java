@@ -10,6 +10,9 @@ import com.aryan.skyroute.common.security.CurrentUser;
 import com.aryan.skyroute.flightops.dto.FlightScheduleRequest;
 import com.aryan.skyroute.flightops.dto.FlightScheduleResponse;
 import com.aryan.skyroute.flightops.dto.ScheduleResult;
+import com.aryan.skyroute.flightops.dto.StopResult;
+import com.aryan.skyroute.flightops.client.SeatClient;
+import com.aryan.skyroute.flightops.model.FlightInstance;
 import com.aryan.skyroute.flightops.model.Flight;
 import com.aryan.skyroute.flightops.model.FlightSchedule;
 import com.aryan.skyroute.flightops.repository.FlightInstanceRepository;
@@ -22,7 +25,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +40,7 @@ public class FlightScheduleService {
     private final FlightService flights;
     private final FlightInstanceService departures;
     private final OwnAirline ownAirline;
+    private final SeatClient seats;
     private final TransactionTemplate transaction;
 
     public List<FlightScheduleResponse> listOwn(CurrentUser user) {
@@ -71,16 +77,24 @@ public class FlightScheduleService {
         });
     }
 
-    /** Cancels the departures that are still to come. The schedule stays as a record. */
-    public FlightScheduleResponse stop(CurrentUser user, Long id) {
+    /**
+     * Cancels the departures that are still to come, except those with bookings: the airline cancels
+     * these one by one if it really wants to. The schedule stays as a record.
+     */
+    public StopResult stop(CurrentUser user, Long id) {
         AirlineResponse airline = ownAirline.of(user);
         findOwn(airline, id);
+        List<Long> upcoming = instances.findUpcoming(id, Instant.now()).stream().map(FlightInstance::getId).toList();
+        Set<Long> withBookings = upcoming.isEmpty() ? Set.of() : seats.findWithBookings(upcoming);
         return transaction.execute(tx -> {
             instances.lockAirline(airline.id());
             FlightSchedule schedule = findOwn(airline, id);
             schedule.setActive(false);
-            instances.findUpcoming(id, Instant.now()).forEach(i -> i.setStatus(FlightStatus.CANCELLED));
-            return toResponse(schedule);
+            Map<Boolean, List<FlightInstance>> booked = instances.findUpcoming(id, Instant.now()).stream()
+                    .collect(Collectors.partitioningBy(i -> withBookings.contains(i.getId())));
+            booked.get(false).forEach(i -> i.setStatus(FlightStatus.CANCELLED));
+            return new StopResult(toResponse(schedule), booked.get(false).size(),
+                    booked.get(true).stream().map(FlightInstance::getDepartureTime).sorted().toList());
         });
     }
 

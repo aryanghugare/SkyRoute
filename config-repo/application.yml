@@ -36,6 +36,16 @@ spring:
       properties:
         # Fail after 3s (default 60s) when Kafka is down, so a request does not hang.
         max.block.ms: 3000
+    consumer:
+      # One group per service: each service gets every event once, however many copies of it run.
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Hands unreadable events to the error handler instead of failing on them forever.
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: com.aryan.skyroute.common.event
 
   # Feign: give up on a slow service instead of keeping the caller waiting.
   cloud:

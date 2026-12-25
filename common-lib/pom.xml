@@ -46,6 +46,12 @@
             <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- only for services that use Kafka -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

@@ -5,6 +5,7 @@ import com.aryan.skyroute.common.security.CurrentUser;
 import com.aryan.skyroute.flightops.dto.FlightScheduleRequest;
 import com.aryan.skyroute.flightops.dto.FlightScheduleResponse;
 import com.aryan.skyroute.flightops.dto.ScheduleResult;
+import com.aryan.skyroute.flightops.dto.StopResult;
 import com.aryan.skyroute.flightops.service.FlightScheduleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -49,9 +50,11 @@ public class FlightScheduleController {
                 + result.skipped().size() + " skipped", result);
     }
 
-    /** Stops the schedule and cancels its departures that are still to come. */
+    /** Stops the schedule and cancels its departures that are still to come and have no bookings. */
     @DeleteMapping("/{id}")
-    public ApiResponse<FlightScheduleResponse> stop(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
-        return ApiResponse.ok("Schedule stopped", schedules.stop(user, id));
+    public ApiResponse<StopResult> stop(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
+        StopResult result = schedules.stop(user, id);
+        return ApiResponse.ok(result.cancelled() + " departures cancelled, "
+                + result.keptWithBookings().size() + " kept because they have bookings", result);
     }
 }

@@ -5,8 +5,11 @@ import com.aryan.skyroute.common.dto.AirlineResponse;
 import com.aryan.skyroute.common.dto.AirportResponse;
 import com.aryan.skyroute.common.dto.FlightInstanceResponse;
 import com.aryan.skyroute.common.dto.FlightResponse;
+import com.aryan.skyroute.common.enums.CabinClassType;
+import com.aryan.skyroute.common.exception.ServiceUnavailableException;
 import com.aryan.skyroute.flightops.client.AirlineClient;
 import com.aryan.skyroute.flightops.client.LocationClient;
+import com.aryan.skyroute.flightops.client.SeatClient;
 import com.aryan.skyroute.flightops.model.Flight;
 import com.aryan.skyroute.flightops.model.FlightInstance;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Component;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -27,6 +31,7 @@ public class FlightAssembler {
 
     private final AirlineClient airlines;
     private final LocationClient locations;
+    private final SeatClient seats;
 
     public FlightResponse toResponse(Flight flight) {
         return toFlights(List.of(flight)).getFirst();
@@ -50,7 +55,24 @@ public class FlightAssembler {
         return toInstances(List.of(instance)).getFirst();
     }
 
+    /** With the free seats of all cabins together. */
     public List<FlightInstanceResponse> toInstances(Collection<FlightInstance> instances) {
+        return toInstances(instances, freeSeats(instances, null).orElse(Map.of()));
+    }
+
+    /** Empty when seat-service is down: departures are then shown without a seat count. */
+    public Optional<Map<Long, Long>> freeSeats(Collection<FlightInstance> instances, CabinClassType cabinClass) {
+        if (instances.isEmpty()) {
+            return Optional.of(Map.of());
+        }
+        try {
+            return Optional.of(seats.countFree(instances.stream().map(FlightInstance::getId).toList(), cabinClass));
+        } catch (ServiceUnavailableException e) {
+            return Optional.empty();
+        }
+    }
+
+    public List<FlightInstanceResponse> toInstances(Collection<FlightInstance> instances, Map<Long, Long> freeSeats) {
         Map<Long, AirportResponse> airports = airports(instances.stream()
                 .flatMap(i -> Stream.of(i.getDepartureAirportId(), i.getArrivalAirportId())));
         Map<Long, AirlineResponse> airlineById = load(
@@ -69,6 +91,7 @@ public class FlightAssembler {
                 .arrivalTime(i.getArrivalTime())
                 .durationMinutes(i.getDurationMinutes())
                 .totalSeats(i.getTotalSeats())
+                .availableSeats(freeSeats.containsKey(i.getId()) ? freeSeats.get(i.getId()).intValue() : null)
                 .terminal(i.getTerminal())
                 .gate(i.getGate())
                 .status(i.getStatus())

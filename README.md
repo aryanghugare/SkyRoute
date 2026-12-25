@@ -76,6 +76,7 @@ flowchart TB
     ops -. Feign .-> core
     ops -. Feign .-> loc
     seat -. Feign .-> core
+    ops <-. Feign .-> seat
     ops -. Feign .-> price
 
     pay -- "payment.completed / payment.failed" --> kafka[("Apache Kafka")]
@@ -171,7 +172,7 @@ If the payment fails, payment-service publishes `payment.failed` and booking-ser
 ### Flight search
 1. The gateway routes `GET /api/flights/search` to flight-ops-service.
 2. Airline and alliance filters are resolved through airline-core-service.
-3. Flight instances are filtered in the database with JPA Specifications (airports, date, passengers, cabin, duration, time window).
+3. Flight instances are filtered in the database with JPA Specifications (airports, date, duration, time window). seat-service then tells in **one batch call** which of them still have enough free seats in the chosen cabin.
 4. The cheapest fare for every result is fetched from pricing-service in **one batch call**, then the price filter and sorting are applied. If pricing-service is down, flights are still shown, without prices.
 
 ---
@@ -185,7 +186,7 @@ If the payment fails, payment-service publishes `payment.failed` and booking-ser
 | `payment.failed` | payment-service | booking-service | Marks the booking as failed |
 | `booking.confirmed` | booking-service | seat-service, notification-service | Marks seats as booked; sends the confirmation email |
 
-Each consumer uses its own consumer group, so every service gets its own copy of each event.
+Each consumer uses its own consumer group, so every service gets its own copy of each event. An event that still fails after 3 retries moves to a dead-letter topic (`<topic>-dlt`), so it is not lost and does not block the others.
 
 ---
 
@@ -243,8 +244,7 @@ Results will be added here only once they are implemented and measured.
 - [x] user-service, location-service
 - [x] airline-core-service
 - [x] flight-ops-service: flights, schedules, departures and search (prices follow with pricing-service)
-- [x] seat-service: cabin classes and seat maps
-- [ ] Seats per departure and availability
+- [x] seat-service: cabin classes, seat maps, seats per departure and availability
 - [ ] pricing-service, ancillary-service
 - [ ] booking-service, payment-service (Razorpay)
 - [ ] Booking saga end to end, notification-service

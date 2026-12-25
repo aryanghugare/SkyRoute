@@ -15,10 +15,13 @@ import com.aryan.skyroute.common.exception.ResourceNotFoundException;
 import com.aryan.skyroute.common.security.CurrentUser;
 import com.aryan.skyroute.flightops.client.AirlineClient;
 import com.aryan.skyroute.flightops.client.LocationClient;
+import com.aryan.skyroute.flightops.client.SeatClient;
 import com.aryan.skyroute.flightops.dto.FlightInstanceUpdateRequest;
 import com.aryan.skyroute.flightops.dto.FlightRequest;
 import com.aryan.skyroute.flightops.dto.FlightScheduleRequest;
 import com.aryan.skyroute.flightops.dto.ScheduleResult;
+import com.aryan.skyroute.flightops.dto.StopResult;
+import com.aryan.skyroute.flightops.model.FlightSchedule;
 import com.aryan.skyroute.flightops.event.DeparturesCreated;
 import com.aryan.skyroute.flightops.model.Flight;
 import com.aryan.skyroute.flightops.model.FlightInstance;
@@ -63,17 +66,18 @@ class FlightPlanningTest {
     private final FlightInstanceRepository instanceRepository = mock(FlightInstanceRepository.class);
     private final AirlineClient airlines = mock(AirlineClient.class);
     private final LocationClient locations = mock(LocationClient.class);
+    private final SeatClient seats = mock(SeatClient.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
 
     private final TransactionTemplate transaction = new TransactionTemplate(mock(PlatformTransactionManager.class));
     private final OwnAirline ownAirline = new OwnAirline(airlines);
-    private final FlightAssembler assembler = new FlightAssembler(airlines, locations);
+    private final FlightAssembler assembler = new FlightAssembler(airlines, locations, seats);
     private final FlightService flights = new FlightService(
             flightRepository, scheduleRepository, instanceRepository, airlines, locations, ownAirline, assembler);
     private final FlightInstanceService departures = new FlightInstanceService(instanceRepository, flights, airlines,
             locations, ownAirline, assembler, events, transaction);
     private final FlightScheduleService schedules = new FlightScheduleService(
-            scheduleRepository, instanceRepository, flights, departures, ownAirline, transaction);
+            scheduleRepository, instanceRepository, flights, departures, ownAirline, seats, transaction);
 
     private final Flight flight = flight(1L, "SR101");
 
@@ -172,6 +176,28 @@ class FlightPlanningTest {
     void flightNumbersStartWithTheAirlineCode() {
         assertThatThrownBy(() -> flights.create(OWNER, new FlightRequest("AI101", 7L, 1L, 2L)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("SR");
+    }
+
+    @Test
+    void stoppingAScheduleKeepsDeparturesWithBookings() {
+        FlightSchedule schedule = new FlightSchedule();
+        schedule.setFlight(flight);
+        when(scheduleRepository.findById(4L)).thenReturn(Optional.of(schedule));
+        FlightInstance empty = new FlightInstance();
+        empty.setId(20L);
+        FlightInstance booked = new FlightInstance();
+        booked.setId(21L);
+        booked.setDepartureTime(MONDAY.atTime(8, 0));
+        when(instanceRepository.findUpcoming(any(), any())).thenReturn(List.of(empty, booked));
+        when(seats.findWithBookings(List.of(20L, 21L))).thenReturn(Set.of(21L));
+
+        StopResult result = schedules.stop(OWNER, 4L);
+
+        assertThat(result.cancelled()).isEqualTo(1);
+        assertThat(result.keptWithBookings()).containsExactly(MONDAY.atTime(8, 0));
+        assertThat(empty.getStatus()).isEqualTo(FlightStatus.CANCELLED);
+        assertThat(booked.getStatus()).isEqualTo(FlightStatus.SCHEDULED);
+        assertThat(schedule.isActive()).isFalse();
     }
 
     @Test
