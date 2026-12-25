@@ -30,10 +30,24 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9095}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        # Fail after 3s (default 60s) when Kafka is down, so a request does not hang.
+        max.block.ms: 3000
 
   # Feign: give up on a slow service instead of keeping the caller waiting.
   cloud:
+    circuitbreaker:
+      resilience4j:
+        # The HTTP timeouts already limit a call, so run it on the request's own thread. With the
+        # thread pool, errors arrive wrapped and a 404 would count as a failure of the service.
+        disable-time-limiter: true
+        disable-thread-pool: true
     openfeign:
+      circuitbreaker:
+        enabled: true
       client:
         config:
           default:

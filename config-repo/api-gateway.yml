@@ -15,11 +15,6 @@ spring:
     clients:
       connect-timeout: 2s
       read-timeout: 10s
-  cloud:
-    circuitbreaker:
-      resilience4j:
-        # The HTTP timeouts above already limit a call.
-        disable-time-limiter: true
 
 # One circuit breaker per service. After too many failures it "opens": requests get an immediate
 # 503 instead of piling up on a dead service, and a few trial calls decide when to close it again.

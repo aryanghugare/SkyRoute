@@ -1,1 +1,2 @@
 com.aryan.skyroute.common.config.CommonAutoConfiguration
+com.aryan.skyroute.common.config.RemoteCallsAutoConfiguration
