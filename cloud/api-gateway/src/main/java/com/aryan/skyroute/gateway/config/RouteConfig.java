@@ -59,7 +59,7 @@ public class RouteConfig {
                         paths("/api/flights/**", "/api/flight-schedules/**", "/api/flight-instances/**")))
                 .and(serviceRoute("seats", "seat-service", Access.AUTHENTICATED,
                         paths("/api/cabin-classes/**", "/api/seat-maps/**", "/api/seats/**",
-                                "/api/seat-instances/**", "/api/flight-instance-cabins/**")))
+                                "/api/seat-instances/**")))
                 .and(serviceRoute("pricing", "pricing-service", Access.AUTHENTICATED,
                         paths("/api/fares/**", "/api/fare-rules/**", "/api/baggage-policies/**")))
                 .and(serviceRoute("ancillaries", "ancillary-service", Access.AUTHENTICATED,

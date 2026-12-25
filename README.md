@@ -74,6 +74,8 @@ flowchart TB
     book -. Feign .-> anc
     book -. Feign .-> pay
     ops -. Feign .-> core
+    ops -. Feign .-> loc
+    seat -. Feign .-> core
     ops -. Feign .-> price
 
     pay -- "payment.completed / payment.failed" --> kafka[("Apache Kafka")]
@@ -127,7 +129,7 @@ flowchart TB
 | location | City, Airport |
 | airline-core | Airline, Aircraft |
 | flight-ops | Flight, FlightSchedule, FlightInstance |
-| seat | CabinClass, SeatMap, Seat, FlightInstanceCabin, SeatInstance |
+| seat | CabinClass, SeatMap, Seat, SeatInstance |
 | pricing | Fare, FareRules, BaggagePolicy |
 | ancillary | Ancillary, Meal, FlightMeal, InsuranceCoverage, FlightCabinAncillary |
 | booking | Booking, Passenger, Ticket |
@@ -241,7 +243,8 @@ Results will be added here only once they are implemented and measured.
 - [x] user-service, location-service
 - [x] airline-core-service
 - [x] flight-ops-service: flights, schedules, departures and search (prices follow with pricing-service)
-- [ ] seat-service
+- [x] seat-service: cabin classes and seat maps
+- [ ] Seats per departure and availability
 - [ ] pricing-service, ancillary-service
 - [ ] booking-service, payment-service (Razorpay)
 - [ ] Booking saga end to end, notification-service
@@ -300,6 +303,7 @@ java -jar services/user-service/target/user-service-0.0.1-SNAPSHOT.jar
 java -jar services/location-service/target/location-service-0.0.1-SNAPSHOT.jar
 java -jar services/airline-core-service/target/airline-core-service-0.0.1-SNAPSHOT.jar
 java -jar services/flight-ops-service/target/flight-ops-service-0.0.1-SNAPSHOT.jar
+java -jar services/seat-service/target/seat-service-0.0.1-SNAPSHOT.jar
 ```
 
 The API is then at http://localhost:8080 and the Eureka dashboard at http://localhost:8761. Each service documents its own endpoints with Swagger UI, e.g. http://localhost:8081/swagger-ui.html. A new service can take up to a minute to become reachable through the gateway.

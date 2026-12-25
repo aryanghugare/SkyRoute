@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: seat-service
+  config:
+    # Port, database etc. come from config-repo/seat-service.yml through the config server.
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
