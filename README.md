@@ -246,7 +246,7 @@ Results will be added here only once they are implemented and measured.
 - [x] flight-ops-service: flights, schedules, departures and search with prices
 - [x] seat-service: cabin classes, seat maps, seats per departure and availability
 - [x] pricing-service: fares, fare rules and baggage policies
-- [ ] ancillary-service
+- [x] ancillary-service: extras catalogue, meals and meals per flight (insurance and cabin extras follow)
 - [ ] booking-service, payment-service (Razorpay)
 - [ ] Booking saga end to end, notification-service
 - [ ] Frontend: traveler app
@@ -305,6 +305,8 @@ java -jar services/location-service/target/location-service-0.0.1-SNAPSHOT.jar
 java -jar services/airline-core-service/target/airline-core-service-0.0.1-SNAPSHOT.jar
 java -jar services/flight-ops-service/target/flight-ops-service-0.0.1-SNAPSHOT.jar
 java -jar services/seat-service/target/seat-service-0.0.1-SNAPSHOT.jar
+java -jar services/pricing-service/target/pricing-service-0.0.1-SNAPSHOT.jar
+java -jar services/ancillary-service/target/ancillary-service-0.0.1-SNAPSHOT.jar
 ```
 
 The API is then at http://localhost:8080 and the Eureka dashboard at http://localhost:8761. Each service documents its own endpoints with Swagger UI, e.g. http://localhost:8081/swagger-ui.html. A new service can take up to a minute to become reachable through the gateway.
