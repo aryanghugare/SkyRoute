@@ -4,6 +4,8 @@ import com.aryan.skyroute.ancillary.dto.AncillaryRequest;
 import com.aryan.skyroute.ancillary.dto.AncillaryResponse;
 import com.aryan.skyroute.ancillary.model.Ancillary;
 import com.aryan.skyroute.ancillary.repository.AncillaryRepository;
+import com.aryan.skyroute.ancillary.repository.FlightCabinAncillaryRepository;
+import com.aryan.skyroute.ancillary.repository.InsuranceCoverageRepository;
 import com.aryan.skyroute.common.exception.ConflictException;
 import com.aryan.skyroute.common.exception.ResourceNotFoundException;
 import com.aryan.skyroute.common.security.CurrentUser;
@@ -18,6 +20,8 @@ import java.util.List;
 public class AncillaryService {
 
     private final AncillaryRepository ancillaries;
+    private final FlightCabinAncillaryRepository offers;
+    private final InsuranceCoverageRepository coverages;
     private final OwnAirline ownAirline;
 
     public List<AncillaryResponse> listOwn(CurrentUser user) {
@@ -36,11 +40,20 @@ public class AncillaryService {
     }
 
     public AncillaryResponse update(CurrentUser user, Long id, AncillaryRequest request) {
-        return save(findOwn(ownAirline.id(user), id), request);
+        Ancillary current = findOwn(ownAirline.id(user), id);
+        if (current.getType() != request.type() && coverages.existsByAncillaryId(id)) {
+            throw new ConflictException(current.getName() + " has insurance coverages; delete them to change its type");
+        }
+        return save(current, request);
     }
 
     public void delete(CurrentUser user, Long id) {
-        ancillaries.delete(findOwn(ownAirline.id(user), id));
+        Ancillary current = findOwn(ownAirline.id(user), id);
+        if (offers.existsByAncillaryId(id)) {
+            throw new ConflictException("Flights still offer " + current.getName()
+                    + "; take it off those flights first");
+        }
+        ancillaries.delete(current);
     }
 
     /** Another airline's extra looks like it does not exist. */

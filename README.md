@@ -246,7 +246,7 @@ Results will be added here only once they are implemented and measured.
 - [x] flight-ops-service: flights, schedules, departures and search with prices
 - [x] seat-service: cabin classes, seat maps, seats per departure and availability
 - [x] pricing-service: fares, fare rules and baggage policies
-- [x] ancillary-service: extras catalogue, meals and meals per flight (insurance and cabin extras follow)
+- [x] ancillary-service: extras catalogue, meals, insurance coverage and what each flight and cabin offers
 - [ ] booking-service, payment-service (Razorpay)
 - [ ] Booking saga end to end, notification-service
 - [ ] Frontend: traveler app

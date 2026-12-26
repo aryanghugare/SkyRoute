@@ -1,6 +1,8 @@
 package com.aryan.skyroute.ancillary.controller;
 
+import com.aryan.skyroute.ancillary.service.FlightCabinAncillaryService;
 import com.aryan.skyroute.ancillary.service.FlightMealService;
+import com.aryan.skyroute.common.dto.FlightCabinAncillaryResponse;
 import com.aryan.skyroute.common.dto.FlightMealResponse;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -19,9 +21,15 @@ import java.util.Set;
 public class InternalAncillaryController {
 
     private final FlightMealService flightMeals;
+    private final FlightCabinAncillaryService offers;
 
     @GetMapping("/flight-meals")
     public List<FlightMealResponse> flightMeals(@RequestParam @Size(max = 100) Set<Long> ids) {
         return flightMeals.getAll(ids);
+    }
+
+    @GetMapping("/flight-cabin-ancillaries")
+    public List<FlightCabinAncillaryResponse> flightCabinAncillaries(@RequestParam @Size(max = 100) Set<Long> ids) {
+        return offers.getAll(ids);
     }
 }
