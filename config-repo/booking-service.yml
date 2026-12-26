@@ -1,0 +1,13 @@
+server:
+  port: 8088
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5450}/skyroute_booking
+
+skyroute:
+  booking:
+    # How long a traveler has to pay before the booking expires.
+    payment-window: 15m
+    # Days and months in the airline statistics start at midnight here.
+    reporting-zone: Asia/Kolkata
