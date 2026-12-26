@@ -21,6 +21,7 @@
         <module>airline-core-service</module>
         <module>flight-ops-service</module>
         <module>seat-service</module>
+        <module>pricing-service</module>
     </modules>
 
     <!-- What every service needs; each module adds its own on top -->

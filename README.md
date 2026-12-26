@@ -243,9 +243,10 @@ Results will be added here only once they are implemented and measured.
 - [x] Service registry, config server, common library, API gateway
 - [x] user-service, location-service
 - [x] airline-core-service
-- [x] flight-ops-service: flights, schedules, departures and search (prices follow with pricing-service)
+- [x] flight-ops-service: flights, schedules, departures and search with prices
 - [x] seat-service: cabin classes, seat maps, seats per departure and availability
-- [ ] pricing-service, ancillary-service
+- [x] pricing-service: fares, fare rules and baggage policies
+- [ ] ancillary-service
 - [ ] booking-service, payment-service (Razorpay)
 - [ ] Booking saga end to end, notification-service
 - [ ] Frontend: traveler app

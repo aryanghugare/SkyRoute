@@ -22,6 +22,11 @@ spring:
     # Load what a response needs inside the service layer, not lazily while writing JSON.
     open-in-view: false
 
+  jackson:
+    deserialization:
+      # A flag that is left out of a request means false, instead of a 400.
+      fail-on-null-for-primitives: false
+
   data:
     redis:
       host: ${REDIS_HOST:localhost}
