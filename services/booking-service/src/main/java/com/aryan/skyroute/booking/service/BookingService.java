@@ -1,6 +1,7 @@
 package com.aryan.skyroute.booking.service;
 
 import com.aryan.skyroute.booking.client.AirlineClient;
+import com.aryan.skyroute.booking.client.PaymentClient;
 import com.aryan.skyroute.booking.config.BookingSettings;
 import com.aryan.skyroute.booking.dto.BookingRequest;
 import com.aryan.skyroute.booking.dto.BookingResponse;
@@ -11,6 +12,8 @@ import com.aryan.skyroute.booking.model.Ticket;
 import com.aryan.skyroute.booking.repository.BookingRepository;
 import com.aryan.skyroute.booking.repository.BookingSpecification;
 import com.aryan.skyroute.common.dto.PageResponse;
+import com.aryan.skyroute.common.dto.PaymentInitiateRequest;
+import com.aryan.skyroute.common.dto.PaymentInitiateResponse;
 import com.aryan.skyroute.common.enums.BookingStatus;
 import com.aryan.skyroute.common.enums.UserRole;
 import com.aryan.skyroute.common.exception.ConflictException;
@@ -38,6 +41,7 @@ public class BookingService {
     private final BookingRepository bookings;
     private final BookingPlanner planner;
     private final AirlineClient airlines;
+    private final PaymentClient payments;
     private final BookingSettings settings;
     private final TransactionTemplate transaction;
 
@@ -59,6 +63,25 @@ public class BookingService {
             booking.setReference(newReference());
             return BookingMapper.toResponse(bookings.save(booking));
         });
+    }
+
+    /** What the app needs to open Razorpay checkout. Can be asked again until the booking expires. */
+    public PaymentInitiateResponse startPayment(CurrentUser user, Long id) {
+        Booking booking = bookings.findById(id).filter(b -> b.getUserId().equals(user.id()))
+                .orElseThrow(() -> notFound(id));
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new ConflictException("This booking is " + booking.getStatus() + " and cannot be paid");
+        }
+        if (!booking.getExpiresAt().isAfter(Instant.now())) {
+            throw new ConflictException("The time to pay is over. Please book again.");
+        }
+        return payments.initiate(PaymentInitiateRequest.builder()
+                .bookingId(booking.getId())
+                .userId(user.id())
+                .amount(booking.getTotalAmount())
+                .currency(booking.getCurrency())
+                .description("Booking " + booking.getReference())
+                .build());
     }
 
     /** For the traveler who booked and for the airline. Anyone else sees "not found". */

@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    # Port, database etc. come from config-repo/payment-service.yml through the config server.
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}

@@ -30,7 +30,6 @@
         <spring-cloud.version>2025.1.1</spring-cloud.version>
         <jjwt.version>0.13.0</jjwt.version>
         <springdoc.version>3.0.3</springdoc.version>
-        <razorpay.version>1.4.10</razorpay.version>
     </properties>
 
     <!-- Versions are declared once here; modules add dependencies without a version -->
@@ -72,11 +71,6 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.razorpay</groupId>
-                <artifactId>razorpay-java</artifactId>
-                <version>${razorpay.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -3,6 +3,7 @@ package com.aryan.skyroute.booking.service;
 import com.aryan.skyroute.booking.client.AirlineClient;
 import com.aryan.skyroute.booking.client.AncillaryClient;
 import com.aryan.skyroute.booking.client.FlightClient;
+import com.aryan.skyroute.booking.client.PaymentClient;
 import com.aryan.skyroute.booking.client.PricingClient;
 import com.aryan.skyroute.booking.client.SeatClient;
 import com.aryan.skyroute.booking.config.BookingSettings;
@@ -38,6 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -62,8 +64,9 @@ class BookingServiceTest {
     private final PricingClient pricing = mock(PricingClient.class);
     private final SeatClient seats = mock(SeatClient.class);
     private final AncillaryClient ancillaries = mock(AncillaryClient.class);
+    private final PaymentClient payments = mock(PaymentClient.class);
     private final BookingService service = new BookingService(repository,
-            new BookingPlanner(flights, pricing, seats, ancillaries), mock(AirlineClient.class),
+            new BookingPlanner(flights, pricing, seats, ancillaries), mock(AirlineClient.class), payments,
             new BookingSettings(Duration.ofMinutes(15), DELHI),
             new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
@@ -198,6 +201,21 @@ class BookingServiceTest {
     void moreExtrasThanAllowedAreRefused() {
         assertThatThrownBy(() -> service.create(TRAVELER, request(4, null, passenger(11L, null))))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("At most 3");
+    }
+
+    @Test
+    void onlyAnUnpaidBookingThatHasNotExpiredCanBePaid() {
+        Booking booking = saved(BookingStatus.PENDING);
+        when(repository.findById(1L)).thenReturn(Optional.of(booking));
+        booking.setTotalAmount(new BigDecimal("4669.20"));
+        booking.setExpiresAt(Instant.now().plusSeconds(60));
+        service.startPayment(TRAVELER, 1L);
+        verify(payments).initiate(any());
+
+        booking.setExpiresAt(Instant.now().minusSeconds(1));
+        assertThatThrownBy(() -> service.startPayment(TRAVELER, 1L)).isInstanceOf(ConflictException.class);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        assertThatThrownBy(() -> service.startPayment(TRAVELER, 1L)).isInstanceOf(ConflictException.class);
     }
 
     @Test

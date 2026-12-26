@@ -8,6 +8,7 @@ import com.aryan.skyroute.booking.service.BookingService;
 import com.aryan.skyroute.booking.service.StatisticsService;
 import com.aryan.skyroute.common.dto.ApiResponse;
 import com.aryan.skyroute.common.dto.PageResponse;
+import com.aryan.skyroute.common.dto.PaymentInitiateResponse;
 import com.aryan.skyroute.common.enums.BookingStatus;
 import com.aryan.skyroute.common.security.CurrentUser;
 import jakarta.validation.Valid;
@@ -43,6 +44,13 @@ public class BookingController {
     public ApiResponse<BookingResponse> create(@AuthenticationPrincipal CurrentUser user,
                                                @Valid @RequestBody BookingRequest request) {
         return ApiResponse.ok("Booking created; please pay to confirm it", bookings.create(user, request));
+    }
+
+    /** Opens the Razorpay order. The app then shows checkout and calls POST /api/payments/verify. */
+    @PostMapping("/{id}/payment")
+    public ApiResponse<PaymentInitiateResponse> startPayment(@AuthenticationPrincipal CurrentUser user,
+                                                             @PathVariable Long id) {
+        return ApiResponse.ok(bookings.startPayment(user, id));
     }
 
     /** The caller's own bookings, newest first. */

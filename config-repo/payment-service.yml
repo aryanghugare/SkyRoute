@@ -1,0 +1,13 @@
+server:
+  port: 8089
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5450}/skyroute_payment
+
+skyroute:
+  razorpay:
+    # Test keys are free: Razorpay dashboard, Account & Settings, API keys. Set them in docker/.env.
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    base-url: ${RAZORPAY_URL:https://api.razorpay.com}
