@@ -4,13 +4,10 @@ import { useSelector } from 'react-redux'
 import { NavLink } from 'react-router'
 
 import { selectUser } from '@/app/session'
-import { cn } from '@/lib/cn'
 
+import { AccountLinks } from './AccountLinks'
 import { Logo } from './Logo'
-import { linksFor } from './navigation'
-
-export const navLinkStyle = ({ isActive } = {}) =>
-  cn('hover:bg-sky-soft flex h-11 items-center rounded-md px-4 font-bold', isActive && 'text-sky')
+import { linksFor, navLinkStyle } from './navigation'
 
 export function Header() {
   const user = useSelector(selectUser)
@@ -30,6 +27,7 @@ export function Header() {
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {links}
+          <AccountLinks user={user} />
         </nav>
         <button
           type="button"
@@ -45,6 +43,7 @@ export function Header() {
       {open && (
         <nav id="phone-menu" aria-label="Main" className="wrap border-line flex flex-col gap-1 border-t py-3 md:hidden">
           {links}
+          <AccountLinks user={user} onChoose={close} />
         </nav>
       )}
     </header>
