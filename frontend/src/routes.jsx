@@ -1,4 +1,6 @@
+import { ROLES } from '@/app/session'
 import { Layout } from '@/components/layout/Layout'
+import { RequireRole } from '@/components/layout/RequireRole'
 import { CrashPage } from '@/pages/CrashPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -15,6 +17,11 @@ export const routes = [
       { index: true, element: <HomePage /> },
       { path: 'login', lazy: page(() => import('@/features/auth/LoginPage'), 'LoginPage') },
       { path: 'signup', lazy: page(() => import('@/features/auth/SignupPage'), 'SignupPage') },
+      { path: 'flights', lazy: page(() => import('@/features/search/ResultsPage'), 'ResultsPage') },
+      {
+        element: <RequireRole role={ROLES.airline} />,
+        children: [{ path: 'airline', lazy: page(() => import('@/features/airline/AirlinePage'), 'AirlinePage') }],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -4,7 +4,13 @@ import { Link } from 'react-router'
 import { selectUser } from '@/app/session'
 import { Button } from '@/components/ui/Button'
 import { WingView } from '@/components/WingView'
+import { SearchForm } from '@/features/search/SearchForm'
+import { readTrip } from '@/features/search/trip'
+import { calendarDay } from '@/lib/format'
 import { useTitle } from '@/lib/useTitle'
+
+/** Nothing chosen yet, tomorrow, one traveler. */
+const START = { ...readTrip(new URLSearchParams()), date: calendarDay(1) }
 
 const STOPS = [
   {
@@ -27,21 +33,17 @@ export function HomePage() {
   return (
     <>
       <section className="relative isolate overflow-hidden text-white">
-        <WingView className="-z-10" />
-        <div className="wrap pt-14 pb-72 sm:pt-20 md:pb-80">
+        <WingView className="-z-10" wingClassName="md:-right-28" />
+        <div className="wrap pt-12 pb-80 sm:pt-16">
           <h1 className="max-w-2xl text-[2.5rem] sm:text-6xl">Every airline’s seats in one place</h1>
           <p className="mt-5 max-w-md text-xl leading-snug">
             Search flights across airlines, choose where you sit and pay once.
           </p>
-          {!user && (
-            <div className="mt-8">
-              <Button asChild size="lg">
-                <Link to="/signup">Create an account</Link>
-              </Button>
-            </div>
-          )}
         </div>
       </section>
+      <div className="wrap relative -mt-44 md:-mt-36">
+        <SearchForm trip={START} />
+      </div>
 
       <section className="wrap py-16 sm:py-20">
         <h2 className="text-3xl sm:text-4xl">From search to boarding</h2>
