@@ -40,13 +40,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     @Query(value = "SELECT CAST(pg_advisory_xact_lock(:flightInstanceId) AS text)", nativeQuery = true)
     String lockDeparture(Long flightInstanceId);
 
+    /** One statement for both, so every expired booking also gets its audit entry. */
     @Modifying
     @Transactional
-    @Query("""
-            UPDATE Booking b SET b.status = com.aryan.skyroute.common.enums.BookingStatus.EXPIRED,
-                                 b.version = b.version + 1
-            WHERE b.status = com.aryan.skyroute.common.enums.BookingStatus.PENDING AND b.expiresAt <= :now
-            """)
+    @Query(value = """
+            WITH expired AS (
+                UPDATE bookings SET status = 'EXPIRED', version = version + 1
+                WHERE status = 'PENDING' AND expires_at <= :now
+                RETURNING id, airline_id, reference)
+            INSERT INTO booking_audit (booking_id, airline_id, reference, action, detail, created_at)
+            SELECT id, airline_id, reference, 'EXPIRED', 'Not paid in time', :now FROM expired
+            """, nativeQuery = true)
     int expireUnpaid(Instant now);
 
     /** Sold bookings per day, in the given time zone. Days without a booking are left out. */

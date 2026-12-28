@@ -19,6 +19,7 @@ import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -121,6 +122,11 @@ public class Booking {
     private String razorpayPaymentId;
 
     private Instant confirmedAt;
+
+    /** The money arrived but the booking could not be kept. */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean refundDue;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

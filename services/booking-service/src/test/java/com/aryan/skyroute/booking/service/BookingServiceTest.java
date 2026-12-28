@@ -10,6 +10,8 @@ import com.aryan.skyroute.booking.config.BookingSettings;
 import com.aryan.skyroute.booking.dto.BookingRequest;
 import com.aryan.skyroute.booking.dto.BookingResponse;
 import com.aryan.skyroute.booking.dto.PassengerRequest;
+import com.aryan.skyroute.booking.model.AuditAction;
+import com.aryan.skyroute.booking.model.BookedFlight;
 import com.aryan.skyroute.booking.model.Booking;
 import com.aryan.skyroute.booking.model.Passenger;
 import com.aryan.skyroute.booking.repository.BookingRepository;
@@ -28,12 +30,18 @@ import com.aryan.skyroute.common.enums.FlightStatus;
 import com.aryan.skyroute.common.enums.Gender;
 import com.aryan.skyroute.common.enums.SeatAvailabilityStatus;
 import com.aryan.skyroute.common.enums.UserRole;
+import com.aryan.skyroute.common.event.BookingConfirmedEvent;
 import com.aryan.skyroute.common.exception.BadRequestException;
 import com.aryan.skyroute.common.exception.ConflictException;
 import com.aryan.skyroute.common.exception.ResourceNotFoundException;
 import com.aryan.skyroute.common.security.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -49,8 +57,13 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -65,10 +78,12 @@ class BookingServiceTest {
     private final SeatClient seats = mock(SeatClient.class);
     private final AncillaryClient ancillaries = mock(AncillaryClient.class);
     private final PaymentClient payments = mock(PaymentClient.class);
+    private final AuditLog audit = mock(AuditLog.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final BookingService service = new BookingService(repository,
             new BookingPlanner(flights, pricing, seats, ancillaries), mock(AirlineClient.class), payments,
             new BookingSettings(Duration.ofMinutes(15), DELHI),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)));
+            new TransactionTemplate(mock(PlatformTransactionManager.class)), audit, events);
 
     @BeforeEach
     void flight5DepartsInTenHoursWithSeats1AAnd1B() {
@@ -119,9 +134,17 @@ class BookingServiceTest {
         booking.setId(1L);
         booking.setUserId(20L);
         booking.setStatus(status);
+        booking.setFlightInstanceId(9L);
+        booking.setDepartureAt(Instant.now().plusSeconds(36000));
+        booking.setExpiresAt(Instant.now().plusSeconds(status == BookingStatus.PENDING ? 60 : -60));
+        booking.setFlight(BookedFlight.builder().departureTime(LocalDateTime.now(DELHI).plusHours(10)).build());
+        booking.setFare(FareResponse.builder().name("Saver").build());
         Passenger passenger = new Passenger();
         passenger.setFirstName("Asha");
         passenger.setLastName("Rao");
+        passenger.setDateOfBirth(LocalDate.of(1995, 6, 15));
+        passenger.setSeatInstanceId(11L);
+        passenger.setSeatNumber("1A");
         booking.addPassenger(passenger);
         when(repository.findWithPassengersById(1L)).thenReturn(Optional.of(booking));
         return booking;
@@ -219,14 +242,89 @@ class BookingServiceTest {
     }
 
     @Test
-    void confirmingTwiceKeepsTheSameTickets() {
-        saved(BookingStatus.PENDING);
+    void aPaymentConfirmsTheBookingOnceHoweverOftenItIsReported() {
+        Booking booking = saved(BookingStatus.PENDING);
 
-        String ticket = service.confirm(1L, "pay_1").passengers().getFirst().ticketNumber();
+        service.paymentCompleted(1L, "pay_1");
+        String ticket = booking.getPassengers().getFirst().getTicket().getTicketNumber();
+        service.paymentCompleted(1L, "pay_1");
 
         assertThat(ticket).matches("[0-9]{13}");
-        assertThat(service.confirm(1L, "pay_1").passengers().getFirst().ticketNumber()).isEqualTo(ticket);
-        assertThatThrownBy(() -> service.confirm(1L, "pay_2")).isInstanceOf(ConflictException.class);
+        assertThat(booking.getPassengers().getFirst().getTicket().getTicketNumber()).isEqualTo(ticket);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        ArgumentCaptor<BookingConfirmedEvent> event = ArgumentCaptor.forClass(BookingConfirmedEvent.class);
+        verify(events, times(1)).publishEvent(event.capture());
+        assertThat(event.getValue().seatInstanceIds()).containsExactly(11L);
+        assertThat(event.getValue().passengers().getFirst().ticketNumber()).isEqualTo(ticket);
+        assertThatThrownBy(() -> service.paymentCompleted(1L, "pay_2")).isInstanceOf(ConflictException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class, names = {"EXPIRED", "FAILED"})
+    void aLatePaymentStillConfirmsWhileTheSeatIsFree(BookingStatus status) {
+        Booking booking = saved(status);
+
+        service.paymentCompleted(1L, "pay_1");
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(booking.isRefundDue()).isFalse();
+        InOrder order = inOrder(repository);
+        order.verify(repository).lockDeparture(9L);
+        order.verify(repository).findTakenSeats(any(), any());
+    }
+
+    @Test
+    void aLatePaymentForASoldSeatIsRefunded() {
+        // Still PENDING but over time: the job that expires bookings has not run yet.
+        Booking booking = saved(BookingStatus.PENDING);
+        booking.setExpiresAt(Instant.now().minusSeconds(1));
+        when(repository.findTakenSeats(any(), any())).thenReturn(List.of("1A"));
+
+        service.paymentCompleted(1L, "pay_1");
+        service.paymentCompleted(1L, "pay_1");
+
+        assertThat(booking.isRefundDue()).isTrue();
+        assertThat(booking.getStatus()).isNotEqualTo(BookingStatus.CONFIRMED);
+        assertThat(booking.getPassengers().getFirst().getTicket()).isNull();
+        verify(audit, times(1)).record(eq(booking), eq(AuditAction.REFUND_DUE), isNull(), contains("1A"));
+        verify(events, never()).publishEvent(any(BookingConfirmedEvent.class));
+    }
+
+    @Test
+    void payingForACancelledBookingOrADepartedFlightIsRefunded() {
+        Booking cancelled = saved(BookingStatus.CANCELLED);
+        service.paymentCompleted(1L, "pay_1");
+        assertThat(cancelled.isRefundDue()).isTrue();
+        assertThat(cancelled.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+
+        Booking departed = saved(BookingStatus.PENDING);
+        departed.setDepartureAt(Instant.now().minusSeconds(1));
+        service.paymentCompleted(1L, "pay_1");
+        assertThat(departed.isRefundDue()).isTrue();
+    }
+
+    @Test
+    void aFailedPaymentEndsOnlyAnUnpaidBooking() {
+        Booking booking = saved(BookingStatus.PENDING);
+        service.paymentFailed(1L, "Card declined");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.FAILED);
+
+        // The failed attempt is reported after the successful one.
+        Booking paid = saved(BookingStatus.CONFIRMED);
+        service.paymentFailed(1L, "Card declined");
+        assertThat(paid.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        verify(audit, times(1)).record(any(), eq(AuditAction.PAYMENT_FAILED), isNull(), eq("Card declined"));
+    }
+
+    @Test
+    void theHistoryIsHiddenFromStrangers() {
+        Booking booking = saved(BookingStatus.PENDING);
+        when(repository.findById(1L)).thenReturn(Optional.of(booking));
+
+        service.history(TRAVELER, 1L);
+        verify(audit).ofBooking(1L);
+        CurrentUser stranger = new CurrentUser(21L, "x@example.com", UserRole.ROLE_CUSTOMER);
+        assertThatThrownBy(() -> service.history(stranger, 1L)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

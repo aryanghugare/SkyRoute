@@ -35,6 +35,7 @@ public record BookingResponse(
         String contactEmail,
         String contactPhone,
         String razorpayPaymentId,
+        boolean refundDue,
         Instant createdAt,
         Instant expiresAt,
         Instant confirmedAt

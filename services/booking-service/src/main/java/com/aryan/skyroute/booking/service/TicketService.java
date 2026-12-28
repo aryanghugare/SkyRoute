@@ -2,6 +2,7 @@ package com.aryan.skyroute.booking.service;
 
 import com.aryan.skyroute.booking.client.AirlineClient;
 import com.aryan.skyroute.booking.dto.TicketResponse;
+import com.aryan.skyroute.booking.model.AuditAction;
 import com.aryan.skyroute.booking.model.Booking;
 import com.aryan.skyroute.booking.model.Ticket;
 import com.aryan.skyroute.booking.repository.TicketRepository;
@@ -13,6 +14,7 @@ import com.aryan.skyroute.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +22,8 @@ public class TicketService {
 
     private final TicketRepository tickets;
     private final AirlineClient airlines;
+    private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     /** For the traveler who booked and for the airline. */
     public TicketResponse get(CurrentUser user, String ticketNumber) {
@@ -41,7 +45,11 @@ public class TicketService {
         }
         ticket.setStatus(TicketStatus.USED);
         try {
-            tickets.save(ticket);
+            transaction.executeWithoutResult(tx -> {
+                tickets.save(ticket);
+                audit.record(ticket.getPassenger().getBooking(), AuditAction.TICKET_USED, user,
+                        "Ticket " + ticketNumber);
+            });
         } catch (OptimisticLockingFailureException e) {
             throw new ConflictException("This ticket was used a moment ago");
         }

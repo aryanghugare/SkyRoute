@@ -3,9 +3,11 @@ package com.aryan.skyroute.booking.service;
 import com.aryan.skyroute.booking.client.AirlineClient;
 import com.aryan.skyroute.booking.client.PaymentClient;
 import com.aryan.skyroute.booking.config.BookingSettings;
+import com.aryan.skyroute.booking.dto.AuditResponse;
 import com.aryan.skyroute.booking.dto.BookingRequest;
 import com.aryan.skyroute.booking.dto.BookingResponse;
 import com.aryan.skyroute.booking.dto.BookingSummary;
+import com.aryan.skyroute.booking.model.AuditAction;
 import com.aryan.skyroute.booking.model.Booking;
 import com.aryan.skyroute.booking.model.Passenger;
 import com.aryan.skyroute.booking.model.Ticket;
@@ -21,6 +23,7 @@ import com.aryan.skyroute.common.exception.ResourceNotFoundException;
 import com.aryan.skyroute.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -44,6 +47,8 @@ public class BookingService {
     private final PaymentClient payments;
     private final BookingSettings settings;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
+    private final ApplicationEventPublisher events;
 
     /**
      * Saves the booking as PENDING. Its seats are kept until it is paid or expires. The calls to other
@@ -61,7 +66,9 @@ public class BookingService {
                 throw new ConflictException("Someone else is booking seat " + String.join(", ", taken));
             }
             booking.setReference(newReference());
-            return BookingMapper.toResponse(bookings.save(booking));
+            bookings.save(booking);
+            audit.record(booking, AuditAction.CREATED, user, null);
+            return BookingMapper.toResponse(booking);
         });
     }
 
@@ -118,22 +125,34 @@ public class BookingService {
                 throw new ConflictException("This booking is " + booking.getStatus() + " and cannot be cancelled");
             }
             booking.setStatus(BookingStatus.CANCELLED);
+            audit.record(booking, AuditAction.CANCELLED, user, null);
         });
     }
 
-    /** The payment arrived: issues the tickets. Safe to call again for the same payment. */
-    public BookingResponse confirm(Long id, String razorpayPaymentId) {
-        return change(id, booking -> {
-            if (booking.getStatus() == BookingStatus.CONFIRMED
-                    && razorpayPaymentId.equals(booking.getRazorpayPaymentId())) {
+    /**
+     * The payment arrived: issues the tickets. If it came too late, the seats may have been sold to someone
+     * else; the booking then stays as it is and is marked for a refund. Safe to call again.
+     */
+    public void paymentCompleted(Long id, String razorpayPaymentId) {
+        change(id, booking -> {
+            if (razorpayPaymentId.equals(booking.getRazorpayPaymentId())) {
                 return;
             }
-            if (booking.getStatus() != BookingStatus.PENDING) {
-                throw new ConflictException("This booking is " + booking.getStatus() + " and cannot be confirmed");
+            if (booking.getRazorpayPaymentId() != null) {
+                throw new ConflictException("Booking " + id + " was already paid with another payment");
             }
+            // Also when paid in time: nobody may take the seats between this check and the commit.
+            bookings.lockDeparture(booking.getFlightInstanceId());
             Instant now = Instant.now();
-            booking.setStatus(BookingStatus.CONFIRMED);
             booking.setRazorpayPaymentId(razorpayPaymentId);
+            String problem = whyNotConfirmed(booking, now);
+            if (problem != null) {
+                booking.setRefundDue(true);
+                audit.record(booking, AuditAction.REFUND_DUE, null, problem + "; payment " + razorpayPaymentId);
+                log.warn("Booking {} needs a refund: {}", id, problem);
+                return;
+            }
+            booking.setStatus(BookingStatus.CONFIRMED);
             booking.setConfirmedAt(now);
             for (Passenger passenger : booking.getPassengers()) {
                 Ticket ticket = new Ticket();
@@ -142,7 +161,47 @@ public class BookingService {
                 ticket.setIssuedAt(now);
                 passenger.setTicket(ticket);
             }
+            audit.record(booking, AuditAction.CONFIRMED, null, "Payment " + razorpayPaymentId);
+            events.publishEvent(BookingMapper.toConfirmedEvent(booking));
         });
+    }
+
+    /** Returns null if the booking can be confirmed. */
+    private String whyNotConfirmed(Booking booking, Instant now) {
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            return "Paid after the traveler cancelled";
+        }
+        if (!booking.getDepartureAt().isAfter(now)) {
+            return "Paid after the departure";
+        }
+        if (booking.getStatus() == BookingStatus.PENDING && booking.getExpiresAt().isAfter(now)) {
+            return null;
+        }
+        // Too late, or an earlier attempt failed: the seats were free for others in the meantime.
+        List<Long> seatIds = booking.getPassengers().stream().map(Passenger::getSeatInstanceId).toList();
+        List<String> taken = bookings.findTakenSeats(seatIds, now);
+        return taken.isEmpty() ? null : "Paid too late, seat " + String.join(", ", taken) + " is taken";
+    }
+
+    /** Frees the seats at once. Ignored if the booking was paid or ended in the meantime. */
+    public void paymentFailed(Long id, String reason) {
+        change(id, booking -> {
+            if (booking.getStatus() == BookingStatus.PENDING) {
+                booking.setStatus(BookingStatus.FAILED);
+                audit.record(booking, AuditAction.PAYMENT_FAILED, null, reason);
+            }
+        });
+    }
+
+    /** What happened to a booking, oldest first. Visible to whoever can see the booking. */
+    public List<AuditResponse> history(CurrentUser user, Long id) {
+        Booking booking = bookings.findById(id).filter(b -> canSee(user, b)).orElseThrow(() -> notFound(id));
+        return audit.ofBooking(booking.getId());
+    }
+
+    /** action is optional. Newest first. */
+    public PageResponse<AuditResponse> auditOfAirline(CurrentUser user, AuditAction action, int page, int size) {
+        return audit.ofAirline(airlines.getAirlineByOwner(user.id()).id(), action, page, size);
     }
 
     /** Runs every minute: seats of bookings that were never paid become free again. */

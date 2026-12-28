@@ -1,9 +1,11 @@
 package com.aryan.skyroute.booking.controller;
 
+import com.aryan.skyroute.booking.dto.AuditResponse;
 import com.aryan.skyroute.booking.dto.BookingRequest;
 import com.aryan.skyroute.booking.dto.BookingResponse;
 import com.aryan.skyroute.booking.dto.BookingStatistics;
 import com.aryan.skyroute.booking.dto.BookingSummary;
+import com.aryan.skyroute.booking.model.AuditAction;
 import com.aryan.skyroute.booking.service.BookingService;
 import com.aryan.skyroute.booking.service.StatisticsService;
 import com.aryan.skyroute.common.dto.ApiResponse;
@@ -28,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -73,6 +77,13 @@ public class BookingController {
         return ApiResponse.ok("Booking cancelled", bookings.cancel(user, id));
     }
 
+    /** Every change of the booking: what, when and by whom. */
+    @GetMapping("/{id}/history")
+    public ApiResponse<List<AuditResponse>> history(@AuthenticationPrincipal CurrentUser user,
+                                                    @PathVariable Long id) {
+        return ApiResponse.ok(bookings.history(user, id));
+    }
+
     /** Bookings of the caller's airline. search looks in reference, contact and passenger names. */
     @GetMapping("/airline")
     @PreAuthorize("hasRole('AIRLINE_OWNER')")
@@ -84,6 +95,17 @@ public class BookingController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ApiResponse.ok(bookings.listOfAirline(user, search, status, flightInstanceId, page, size));
+    }
+
+    /** The audit log of the caller's airline, newest first, e.g. action=REFUND_DUE for open refunds. */
+    @GetMapping("/airline/audit")
+    @PreAuthorize("hasRole('AIRLINE_OWNER')")
+    public ApiResponse<PageResponse<AuditResponse>> audit(
+            @AuthenticationPrincipal CurrentUser user,
+            @RequestParam(required = false) AuditAction action,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return ApiResponse.ok(bookings.auditOfAirline(user, action, page, size));
     }
 
     @GetMapping("/airline/statistics")

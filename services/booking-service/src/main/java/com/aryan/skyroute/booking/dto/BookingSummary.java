@@ -22,6 +22,7 @@ public record BookingSummary(
         BigDecimal totalAmount,
         String currency,
         String contactName,
+        boolean refundDue,
         Instant createdAt,
         Instant expiresAt
 ) {
