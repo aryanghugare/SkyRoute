@@ -68,6 +68,20 @@ class SeatInstanceServiceTest {
     }
 
     @Test
+    void aSoldSeatIsBookedEvenIfItWasBlockedMeanwhile() {
+        SeatInstance free = new SeatInstance();
+        free.setStatus(SeatAvailabilityStatus.AVAILABLE);
+        SeatInstance blocked = new SeatInstance();
+        blocked.setStatus(SeatAvailabilityStatus.BLOCKED);
+        when(seatInstances.findAllById(List.of(1L, 2L))).thenReturn(List.of(free, blocked));
+
+        service.markBooked("K7QX2M", List.of(1L, 2L));
+
+        assertThat(List.of(free, blocked)).extracting(SeatInstance::getStatus)
+                .containsOnly(SeatAvailabilityStatus.BOOKED);
+    }
+
+    @Test
     void theSameEventTwiceCreatesSeatsOnce() {
         SeatMap economy = map(CabinClassType.ECONOMY, "3A");
         when(seatMaps.findByCabinClassAircraftId(7L)).thenReturn(List.of(economy));

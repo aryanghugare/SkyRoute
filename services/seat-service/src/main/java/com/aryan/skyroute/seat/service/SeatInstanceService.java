@@ -13,6 +13,7 @@ import com.aryan.skyroute.seat.model.SeatMap;
 import com.aryan.skyroute.seat.repository.SeatInstanceRepository;
 import com.aryan.skyroute.seat.repository.SeatMapRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -98,6 +100,21 @@ public class SeatInstanceService {
         }
         seatInstances.saveAllAndFlush(created);
         return created.size();
+    }
+
+    /**
+     * These seats are sold. Safe to run again. booking-service has already made sure that nobody else has
+     * them, so a seat the airline blocked in the meantime goes to the traveler, who paid for it.
+     */
+    @Transactional
+    public void markBooked(String bookingReference, Collection<Long> ids) {
+        for (SeatInstance seat : seatInstances.findAllById(ids)) {
+            if (seat.getStatus() == SeatAvailabilityStatus.BLOCKED) {
+                log.warn("Booking {} has seat {} of departure {}, which the airline had blocked",
+                        bookingReference, seat.getSeatNumber(), seat.getFlightInstanceId());
+            }
+            seat.setStatus(SeatAvailabilityStatus.BOOKED);
+        }
     }
 
     /** Takes a free seat off sale or puts it back. Held and booked seats belong to a traveler. */

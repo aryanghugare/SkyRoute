@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!-- Tables and inline styles on purpose: many mail programs ignore anything newer. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|Booking ${b.bookingReference}|">Booking</title>
+</head>
+<body style="margin:0;padding:0;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#1c2733;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
+
+    <tr><td style="background:#0b3a5b;color:#ffffff;padding:24px;">
+        <div style="font-size:14px;">SkyRoute</div>
+        <div style="font-size:24px;font-weight:bold;padding-top:8px;">Your booking is confirmed</div>
+        <div style="font-size:16px;padding-top:8px;">Reference <strong style="letter-spacing:2px;"
+             th:text="${b.bookingReference}">K7QX2M</strong></div>
+    </td></tr>
+
+    <tr><td style="padding:24px 24px 0;font-size:15px;line-height:22px;">
+        Hello <span th:text="${b.contactName}">Asha</span>,<br>
+        thank you for booking with us. Here is everything you need for your trip.
+    </td></tr>
+
+    <tr><td style="padding:24px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d5dee6;">
+            <tr><td colspan="2" style="padding:16px 16px 0;font-size:14px;color:#51606e;"
+                    th:text="${text.flight()}">Sky SR101, Economy, A320, 2 h 15 min</td></tr>
+            <tr>
+                <td width="50%" valign="top" style="padding:16px;">
+                    <div style="font-size:26px;font-weight:bold;" th:text="${text.time(b.departureTime)}">09:30</div>
+                    <div style="font-size:16px;padding-top:4px;"
+                         th:text="|${b.departureCity} (${b.departureAirportCode})|">Delhi (DEL)</div>
+                    <div style="font-size:14px;color:#51606e;padding-top:4px;"
+                         th:text="${text.date(b.departureTime)}">Mon, 4 Jan 2027</div>
+                    <div style="font-size:14px;color:#51606e;padding-top:4px;" th:unless="${text.gate().isEmpty()}"
+                         th:text="${text.gate()}">Terminal T3</div>
+                </td>
+                <td width="50%" valign="top" style="padding:16px;">
+                    <div style="font-size:26px;font-weight:bold;" th:text="${text.time(b.arrivalTime)}">11:45</div>
+                    <div style="font-size:16px;padding-top:4px;"
+                         th:text="|${b.arrivalCity} (${b.arrivalAirportCode})|">Mumbai (BOM)</div>
+                    <div style="font-size:14px;color:#51606e;padding-top:4px;"
+                         th:text="${text.date(b.arrivalTime)}">Mon, 4 Jan 2027</div>
+                </td>
+            </tr>
+        </table>
+    </td></tr>
+
+    <tr><td style="padding:0 24px 24px;">
+        <div style="font-size:17px;font-weight:bold;padding-bottom:8px;">Travelers</div>
+        <table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+            <tr style="text-align:left;color:#51606e;">
+                <th style="padding:6px 0;font-weight:normal;">Name</th>
+                <th style="padding:6px 8px;font-weight:normal;">Seat</th>
+                <th style="padding:6px 0;font-weight:normal;">Ticket number</th>
+            </tr>
+            <tr th:each="p : ${b.passengers}">
+                <td style="padding:8px 0;border-top:1px solid #d5dee6;"><span
+                    th:text="${p.fullName}">Asha Rao</span><span th:unless="${p.adult}"> (child)</span></td>
+                <td style="padding:8px;border-top:1px solid #d5dee6;" th:text="${p.seatNumber}">3A</td>
+                <td style="padding:8px 0;border-top:1px solid #d5dee6;" th:text="${p.ticketNumber}">1234567890123</td>
+            </tr>
+        </table>
+    </td></tr>
+
+    <tr><td style="padding:0 24px 24px;">
+        <div style="font-size:17px;font-weight:bold;padding-bottom:8px;">Payment</div>
+        <table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+            <tr><td style="padding:6px 0;" th:text="|Fare (${b.fareName})|">Fare (Saver)</td>
+                <td align="right" th:text="${text.money(b.fareTotal)}">₹4,669.20</td></tr>
+            <tr th:if="${b.seatTotal.signum() > 0}"><td style="padding:6px 0;">Seat selection</td>
+                <td align="right" th:text="${text.money(b.seatTotal)}">₹300.00</td></tr>
+            <tr th:if="${b.addOnTotal.signum() > 0}"><td style="padding:6px 0;">Meals and extras</td>
+                <td align="right" th:text="${text.money(b.addOnTotal)}">₹350.00</td></tr>
+            <tr style="font-weight:bold;"><td style="padding:10px 0;border-top:1px solid #d5dee6;">Total paid</td>
+                <td align="right" style="border-top:1px solid #d5dee6;"
+                    th:text="${text.money(b.totalAmount)}">₹5,319.20</td></tr>
+        </table>
+        <div style="font-size:13px;color:#51606e;"
+             th:text="|Razorpay payment ${b.razorpayPaymentId}|">Razorpay payment pay_1</div>
+    </td></tr>
+
+    <tr th:unless="${text.baggage().isEmpty()}"><td style="padding:0 24px 24px;font-size:14px;line-height:22px;">
+        <div style="font-size:17px;font-weight:bold;padding-bottom:4px;">Baggage per traveler</div>
+        <div th:each="line : ${text.baggage()}" th:text="${line}">Cabin: 1 bag, 7 kg each</div>
+    </td></tr>
+
+    <tr th:unless="${text.benefits().isEmpty()}"><td style="padding:0 24px 24px;font-size:14px;line-height:22px;">
+        <div style="font-size:17px;font-weight:bold;padding-bottom:4px;">Included in your fare</div>
+        <div th:text="${#strings.listJoin(text.benefits(), ', ')}">Free date change, Meals included</div>
+    </td></tr>
+
+    <tr><td style="padding:16px 24px 24px;border-top:1px solid #d5dee6;font-size:13px;line-height:20px;color:#51606e;">
+        All times are local. Please check terminal and gate again before you leave, they can change.
+    </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
