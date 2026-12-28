@@ -2,6 +2,7 @@ package com.aryan.skyroute.gateway.web;
 
 import com.aryan.skyroute.gateway.security.AuthFilters;
 import com.aryan.skyroute.gateway.security.TokenBlacklist;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +24,8 @@ public class LogoutController {
 
     @PostMapping("/auth/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+    public void logout(@Parameter(hidden = true) @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)
+                       String authorization) {
         blacklist.revoke(auth.requireValidToken(authorization));
     }
 }

@@ -69,6 +69,13 @@ spring:
             connect-timeout: 2000
             read-timeout: 3000
 
+springdoc:
+  api-docs:
+    # Switch off where the API should not be public.
+    enabled: ${API_DOCS_ENABLED:true}
+  # Calls between services are not part of the public API.
+  paths-to-exclude: /internal/**
+
 management:
   endpoints:
     web:

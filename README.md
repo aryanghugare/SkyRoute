@@ -32,7 +32,7 @@ The booking and payment steps run as an event-driven **saga over Apache Kafka**,
 - **Add-ons:** meals, travel insurance and other ancillaries
 - **Booking** for multiple passengers, with **Razorpay** checkout and payment verification
 - **E-tickets** with a unique ticket number per passenger, downloadable as PDF
-- **Confirmation email** (HTML): flight details, passengers, ticket numbers, fare breakdown, baggage allowance, fare benefits and payment receipt; optional SMS
+- **Confirmation email** (HTML): flight details, passengers, ticket numbers, fare breakdown, baggage allowance, fare benefits and payment receipt
 - **Booking history** and profile
 
 ### Airlines
@@ -44,6 +44,7 @@ The booking and payment steps run as an event-driven **saga over Apache Kafka**,
 - **Baggage policies** (cabin and check-in)
 - **Meals**, **insurance products** and an **ancillary catalogue**, assigned per flight and cabin
 - **Booking analytics** (daily and monthly bookings and revenue)
+- **Audit log**: every booking, payment result, cancellation, refund due and used ticket, with time and person
 
 ### System admins
 - Approve, suspend and ban airlines
@@ -84,7 +85,7 @@ flowchart TB
     ops -- "flight-instance-created" --> kafka
     kafka --> book
     kafka --> seat
-    kafka --> notif["notification-service<br/>email · SMS"]
+    kafka --> notif["notification-service<br/>email"]
 
     pay --> rzp["Razorpay"]
 
@@ -120,7 +121,7 @@ flowchart TB
 | ancillary-service | 8087 | `skyroute_ancillary` | — | Ancillaries, meals, insurance, per-flight assignments |
 | booking-service | 8088 | `skyroute_booking` | producer + consumer | Bookings, passengers, tickets, analytics |
 | payment-service | 8089 | `skyroute_payment` | producer | Razorpay orders, payment verification |
-| notification-service | 8090 | — | consumer | Booking confirmation email (and optional SMS) |
+| notification-service | 8090 | — | consumer | Booking confirmation email |
 
 ### Main entities
 
@@ -133,7 +134,7 @@ flowchart TB
 | seat | CabinClass, SeatMap, Seat, SeatInstance |
 | pricing | Fare, FareRules, BaggagePolicy |
 | ancillary | Ancillary, Meal, FlightMeal, InsuranceCoverage, FlightCabinAncillary |
-| booking | Booking, Passenger, Ticket |
+| booking | Booking, Passenger, Ticket, AuditEntry |
 | payment | Payment |
 
 ---
@@ -171,6 +172,23 @@ sequenceDiagram
 
 If the payment fails, payment-service publishes `payment.failed` and booking-service marks the booking as failed so the seats are not kept.
 
+### When the payment arrives late
+
+A traveler can pay in the last second, or succeed after a failed attempt. By then the seats may be free again, or already sold to someone else. booking-service therefore locks the departure, checks the seats again and then:
+
+| Situation | Result |
+|---|---|
+| Booking still open | Confirmed |
+| Expired or failed, seats still free | Confirmed |
+| Expired or failed, a seat was sold to someone else | Not confirmed, marked as **refund due** |
+| Cancelled by the traveler, or the flight has left | Not confirmed, marked as **refund due** |
+
+The refund itself is not automatic yet. The airline finds these bookings with `GET /api/bookings/airline/audit?action=REFUND_DUE`.
+
+### Audit log
+
+Every change of a booking adds an entry with the action, the time and who did it (empty for SkyRoute itself). The entry is saved in the same transaction as the change, so there is no change without its entry, and the code has no way to edit or delete one. `GET /api/bookings/{id}/history` shows it for one booking.
+
 ### Flight search
 1. The gateway routes `GET /api/flights/search` to flight-ops-service.
 2. Airline and alliance filters are resolved through airline-core-service.
@@ -188,7 +206,7 @@ If the payment fails, payment-service publishes `payment.failed` and booking-ser
 | `payment.failed` | payment-service | booking-service | Marks the booking as failed |
 | `booking.confirmed` | booking-service | seat-service, notification-service | Marks seats as booked; sends the confirmation email |
 
-Each consumer uses its own consumer group, so every service gets its own copy of each event. An event that still fails after 3 retries moves to a dead-letter topic (`<topic>-dlt`), so it is not lost and does not block the others.
+Each consumer uses its own consumer group, so every service gets its own copy of each event. An event that still fails after 3 retries moves to a dead-letter topic (`<topic>-dlt`), so it is not lost and does not block the others. Handling the same event twice does not change a booking or a seat a second time.
 
 ---
 
@@ -219,7 +237,7 @@ Each consumer uses its own consumer group, so every service gets its own copy of
 | Messaging | Apache Kafka 4 (KRaft, no ZooKeeper) |
 | Cache | Redis (caching, token blacklist) |
 | Payments | Razorpay |
-| Notifications | JavaMail + Thymeleaf HTML templates (Mailpit for local development), optional SMS |
+| Notifications | JavaMail + Thymeleaf HTML templates (Mailpit for local development) |
 | Frontend | React 19, Vite, Redux Toolkit, React Router, Tailwind CSS, shadcn/ui, Formik + Yup, Recharts |
 | DevOps | Docker, Docker Compose, GitHub Actions |
 
@@ -251,7 +269,7 @@ Results will be added here only once they are implemented and measured.
 - [x] ancillary-service: extras catalogue, meals, insurance coverage and what each flight and cabin offers
 - [x] booking-service: bookings with passengers, seats and add-ons, tickets, airline statistics
 - [x] payment-service: Razorpay orders and signature check
-- [ ] Booking saga end to end, notification-service
+- [x] Booking saga end to end with late payments and audit log, notification-service, one Swagger page, Postman collection
 - [ ] Frontend: traveler app
 - [ ] Frontend: airline dashboard
 - [ ] Frontend: admin dashboard
@@ -312,13 +330,25 @@ java -jar services/pricing-service/target/pricing-service-0.0.1-SNAPSHOT.jar
 java -jar services/ancillary-service/target/ancillary-service-0.0.1-SNAPSHOT.jar
 java -jar services/booking-service/target/booking-service-0.0.1-SNAPSHOT.jar
 java -jar services/payment-service/target/payment-service-0.0.1-SNAPSHOT.jar
+java -jar services/notification-service/target/notification-service-0.0.1-SNAPSHOT.jar
 ```
 
-The API is then at http://localhost:8080 and the Eureka dashboard at http://localhost:8761. Each service documents its own endpoints with Swagger UI, e.g. http://localhost:8081/swagger-ui.html. A new service can take up to a minute to become reachable through the gateway.
+The API is then at http://localhost:8080 and the Eureka dashboard at http://localhost:8761. Confirmation emails arrive in Mailpit at http://localhost:8026. A new service can take up to a minute to become reachable through the gateway.
 
 ```bash
 curl -X POST localhost:8080/auth/signup -H 'Content-Type: application/json' \
   -d '{"fullName":"Asha Rao","email":"asha@example.com","password":"secret-123","role":"ROLE_CUSTOMER"}'
+```
+
+### Try the API
+
+**Swagger:** http://localhost:8080/swagger-ui.html shows every service on one page (choose it at the top right). Log in with `POST /auth/login` in user-service and paste the token under **Authorize**.
+
+**Postman:** import [`postman/SkyRoute.postman_collection.json`](postman/SkyRoute.postman_collection.json). It calls every endpoint as one story, from registering an airline to the used ticket, and checks each answer. Set `adminEmail`, `adminPassword` and `razorpayKeySecret` (the Razorpay **test** secret) as in `docker/.env`; without the secret the payment steps are skipped. It creates new test data on every run. From the command line:
+
+```bash
+npx newman run postman/SkyRoute.postman_collection.json --env-var adminEmail="$ADMIN_EMAIL" \
+  --env-var adminPassword="$ADMIN_PASSWORD" --env-var razorpayKeySecret="$RAZORPAY_KEY_SECRET"
 ```
 
 ---
@@ -335,8 +365,8 @@ All secrets come from environment variables (see [`docker/.env.example`](docker/
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | user-service | First system admin, created on startup if missing |
 | `CORS_ALLOWED_ORIGINS` | api-gateway | Frontend addresses (default `http://localhost:5173`) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | payment-service | Razorpay **test** keys (`rzp_test_…`) |
-| `RAZORPAY_WEBHOOK_SECRET` | payment-service | Webhook signature check |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | notification-service | SMTP (defaults to local Mailpit) |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_FROM` | notification-service | Mail server and sender (defaults to local Mailpit) |
+| `API_DOCS_ENABLED` | all | `false` switches Swagger off (default `true`) |
 
 ---
 
@@ -363,6 +393,7 @@ SkyRoute/
 │   └── notification-service/
 ├── config-repo/             # one YAML file per service
 ├── docker/                  # Docker Compose and init scripts
+├── postman/                 # runnable API collection
 └── frontend/                # React app
 ```
 

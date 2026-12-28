@@ -28,6 +28,27 @@ resilience4j:
         wait-duration-in-open-state: 15s
         permitted-number-of-calls-in-half-open-state: 3
 
+# One page with the API of every service. The gateway gets each description from the service itself,
+# see RouteConfig. A new service with an API needs a line here.
+springdoc:
+  api-docs:
+    # The gateway's own endpoint; the routes are described by the services.
+    path: /docs/api-gateway
+  paths-to-match: /auth/logout
+  swagger-ui:
+    urls-primary-name: user-service
+    urls:
+      - { name: user-service, url: /docs/user-service }
+      - { name: location-service, url: /docs/location-service }
+      - { name: airline-core-service, url: /docs/airline-core-service }
+      - { name: flight-ops-service, url: /docs/flight-ops-service }
+      - { name: seat-service, url: /docs/seat-service }
+      - { name: pricing-service, url: /docs/pricing-service }
+      - { name: ancillary-service, url: /docs/ancillary-service }
+      - { name: booking-service, url: /docs/booking-service }
+      - { name: payment-service, url: /docs/payment-service }
+      - { name: api-gateway, url: /docs/api-gateway }
+
 management:
   health:
     # Without Redis only logout stops working, so it must not mark the gateway as down.

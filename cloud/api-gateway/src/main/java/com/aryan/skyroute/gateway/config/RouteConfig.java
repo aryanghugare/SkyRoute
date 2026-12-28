@@ -10,7 +10,9 @@ import org.springframework.web.servlet.function.ServerResponse;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.List;
 
+import static org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions.setPath;
 import static org.springframework.cloud.gateway.server.mvc.filter.CircuitBreakerFilterFunctions.circuitBreaker;
 import static org.springframework.cloud.gateway.server.mvc.filter.LoadBalancerFilterFunctions.lb;
 import static org.springframework.cloud.gateway.server.mvc.handler.GatewayRouterFunctions.route;
@@ -30,6 +32,11 @@ import static org.springframework.web.servlet.function.RequestPredicates.path;
 public class RouteConfig {
 
     enum Access { PUBLIC, AUTHENTICATED, ADMIN }
+
+    /** Services that have an API for the outside; notification-service has none. */
+    private static final List<String> DOCUMENTED = List.of("user-service", "location-service",
+            "airline-core-service", "flight-ops-service", "seat-service", "pricing-service", "ancillary-service",
+            "booking-service", "payment-service");
 
     private final AuthFilters auth;
 
@@ -68,6 +75,20 @@ public class RouteConfig {
                 .and(serviceRoute("bookings", "booking-service", Access.AUTHENTICATED,
                         paths("/api/bookings/**", "/api/tickets/**")))
                 .and(serviceRoute("payments", "payment-service", Access.AUTHENTICATED, path("/api/payments/**")));
+    }
+
+    /** /docs/booking-service returns the API description of booking-service, for the Swagger page. */
+    @Bean
+    public RouterFunction<ServerResponse> docs() {
+        return DOCUMENTED.stream()
+                .map(service -> route("docs-" + service)
+                        .route(GET("/docs/" + service), http())
+                        .before(auth::stripIdentityHeaders)
+                        .before(setPath("/v3/api-docs"))
+                        .filter(circuitBreaker(service, URI.create("forward:/fallback")))
+                        .filter(lb(service))
+                        .build())
+                .reduce(RouterFunction::and).orElseThrow();
     }
 
     private RouterFunction<ServerResponse> serviceRoute(String id, String service, Access access,

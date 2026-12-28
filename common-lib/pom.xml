@@ -52,6 +52,12 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- the services bring it, the gateway does not need this library -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
