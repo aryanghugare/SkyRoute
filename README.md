@@ -238,7 +238,7 @@ Each consumer uses its own consumer group, so every service gets its own copy of
 | Cache | Redis (caching, token blacklist) |
 | Payments | Razorpay |
 | Notifications | JavaMail + Thymeleaf HTML templates (Mailpit for local development) |
-| Frontend | React 19, Vite, Redux Toolkit, React Router, Tailwind CSS, shadcn/ui, Formik + Yup, Recharts |
+| Frontend | React 19, Vite, Redux Toolkit with RTK Query, React Router, Tailwind CSS 4, Radix UI, Formik + Yup, Vitest + Testing Library |
 | DevOps | Docker, Docker Compose, GitHub Actions |
 
 ---
@@ -283,7 +283,7 @@ Results will be added here only once they are implemented and measured.
 ### Prerequisites
 - Java 21
 - Docker with Docker Compose
-- Node.js 20+ (for the frontend, once added)
+- Node.js 22+ (for the web app)
 
 Maven is not required: use the included Maven wrapper (`./mvnw`).
 
@@ -339,6 +339,16 @@ The API is then at http://localhost:8080 and the Eureka dashboard at http://loca
 curl -X POST localhost:8080/auth/signup -H 'Content-Type: application/json' \
   -d '{"fullName":"Asha Rao","email":"asha@example.com","password":"secret-123","role":"ROLE_CUSTOMER"}'
 ```
+
+### Run the web app
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+```
+
+It talks to the gateway at http://localhost:8080; set `VITE_API_URL` in `frontend/.env.local` for another address (see [`frontend/.env.example`](frontend/.env.example)). The gateway only accepts browsers from the addresses in `CORS_ALLOWED_ORIGINS`. `npm test` runs the tests, `npm run lint` checks the code.
 
 ### Try the API
 

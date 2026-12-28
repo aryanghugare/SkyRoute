@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+/*
+ * Colours by what they do, not by how they look, so a dark theme only has to change this block.
+ * sky = the brand, signal = the one thing to do next on a page.
+ */
+@theme {
+  --font-sans: 'Overpass Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* Drawn for aircraft displays: airport codes, times, prices. */
+  --font-data: 'B612', 'Overpass Variable', sans-serif;
+
+  --color-ink: #101d33;
+  --color-muted: #51607a;
+  --color-line: #d3dcea;
+  --color-control: #7d8ba3;
+  --color-page: #ffffff;
+  --color-panel: #eef4fc;
+  --color-sky: #1b54c8;
+  --color-sky-deep: #123a8f;
+  --color-sky-soft: #dbe8fb;
+  --color-signal: #d2381b;
+  --color-signal-deep: #ab2a11;
+  --color-danger: #b3200e;
+  --color-danger-soft: #fdeae6;
+  --color-good: #14693f;
+  --color-good-soft: #e2f4ea;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply bg-page text-ink font-sans text-[1.0625rem] leading-relaxed antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-extrabold leading-[1.1] tracking-tight text-balance;
+  }
+
+  button:not(:disabled),
+  [role='button'],
+  label[for] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-sky outline-3 outline-offset-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility wrap {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+}
