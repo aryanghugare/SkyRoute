@@ -270,7 +270,8 @@ Results will be added here only once they are implemented and measured.
 - [x] booking-service: bookings with passengers, seats and add-ons, tickets, airline statistics
 - [x] payment-service: Razorpay orders and signature check
 - [x] Booking saga end to end with late payments and audit log, notification-service, one Swagger page, Postman collection
-- [ ] Frontend: traveler app
+- [x] Frontend: accounts, flight search with filters and fare details, airline registration
+- [ ] Frontend: booking, payment and tickets
 - [ ] Frontend: airline dashboard
 - [ ] Frontend: admin dashboard
 - [ ] Engineering extensions, tests and CI

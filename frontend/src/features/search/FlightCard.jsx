@@ -1,5 +1,7 @@
 import { clock, daysLater, duration, flightNumber, money, plural } from '@/lib/format'
 
+import { FareDetails } from './FareDetails'
+
 /** One end of the route: time, code and city. */
 function Stop({ time, airport, later = 0, className }) {
   return (
@@ -64,6 +66,7 @@ export function FlightCard({ flight, travelers }) {
           <p className="text-signal font-bold sm:mt-2">Only {plural(free, 'seat')} left</p>
         )}
       </div>
+      {fare && <FareDetails flight={flight} />}
     </article>
   )
 }
