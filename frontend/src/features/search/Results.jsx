@@ -128,7 +128,7 @@ export function Results({ trip, from, to }) {
             )}
             {isFetching && !flights.length && <CardSkeletons />}
             {flights.map((flight) => (
-              <FlightCard key={flight.id} flight={flight} travelers={trip.travelers} />
+              <FlightCard key={flight.id} flight={flight} travelers={trip.travelers} cabin={trip.cabin} />
             ))}
             {!isFetching && !error && !flights.length && (
               <Nothing trip={trip} from={from} to={to} filtered={active > 0} total={total} onClear={clear} />

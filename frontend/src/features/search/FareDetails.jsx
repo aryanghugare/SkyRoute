@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 
-import { money, plural } from '@/lib/format'
+import { bagsText, changesText, refundText } from '@/lib/fareText'
+import { money } from '@/lib/format'
 
 const BENEFITS = {
   complimentaryMeals: 'Meals included',
@@ -17,27 +18,6 @@ const BENEFITS = {
   inFlightEntertainment: 'Entertainment on board',
   loungeAccess: 'Lounge access',
   airportTransfer: 'Airport transfer',
-}
-
-const bags = (pieces, weight) =>
-  pieces ? `${plural(pieces, 'bag')}${weight ? `, ${pieces > 1 ? 'each ' : ''}up to ${weight} kg` : ''}` : 'Not included'
-
-const until = (count, unit) => (count ? ` until ${plural(count, unit)} before departure` : '')
-
-function changes({ rules, benefits, currency }) {
-  if (!rules?.changeable) {
-    return benefits?.freeDateChange ? 'Free' : 'Not possible'
-  }
-  const free = benefits?.freeDateChange || !rules.changeFee
-  return `${free ? 'Free' : `For ${money(rules.changeFee, currency)}`}${until(rules.changeDeadlineHours, 'hour')}`
-}
-
-function refund({ rules, currency }) {
-  if (!rules?.refundable) {
-    return 'Not possible'
-  }
-  const fee = rules.cancellationFee ? `Minus a fee of ${money(rules.cancellationFee, currency)}` : 'In full'
-  return `${fee}${until(rules.refundDeadlineDays, 'day')}`
 }
 
 /** What the lowest fare includes, folded away until asked for. */
@@ -60,8 +40,8 @@ export function FareDetails({ flight }) {
       'Bags',
       baggage
         ? [
-            ['Cabin', bags(baggage.cabinPieces, baggage.cabinWeightPerPiece)],
-            ['Checked', bags(baggage.checkInPieces, baggage.checkInWeightPerPiece)],
+            ['Cabin', bagsText(baggage.cabinPieces, baggage.cabinWeightPerPiece)],
+            ['Checked', bagsText(baggage.checkInPieces, baggage.checkInWeightPerPiece)],
           ]
         : [['Allowance', 'Ask the airline']],
     ],
@@ -69,8 +49,8 @@ export function FareDetails({ flight }) {
       'Changes and refunds',
       fare.rules
         ? [
-            ['Date change', changes(fare)],
-            ['Refund', refund(fare)],
+            ['Date change', changesText(fare)],
+            ['Refund', refundText(fare)],
           ]
         : [['Rules', 'Ask the airline']],
     ],

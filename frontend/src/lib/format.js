@@ -22,6 +22,13 @@ export const daysLater = (departure, arrival) =>
 
 export const duration = (minutes) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
 
+/** The moment of a local time at an airport, in milliseconds. */
+export function zonedTime(local, timeZone) {
+  const asUtc = asDate(local).getTime()
+  const parts = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'medium' }).format(asUtc)
+  return asUtc - (asDate(parts.replace(' ', 'T')).getTime() - asUtc)
+}
+
 export function money(amount, currency = 'INR') {
   return new Intl.NumberFormat(LOCALE, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(
     amount,

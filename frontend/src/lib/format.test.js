@@ -1,4 +1,4 @@
-import { addDays, clock, day, daysLater, duration, flightNumber, money, plural } from './format'
+import { addDays, clock, day, daysLater, duration, flightNumber, money, plural, zonedTime } from './format'
 
 test('flight times are shown as the clock at the airport', () => {
   expect(clock('2027-01-05T03:30:00')).toBe('03:30')
@@ -22,4 +22,9 @@ test('flight numbers and counts', () => {
   expect(flightNumber('M411')).toBe('M4 11')
   expect(plural(1, 'seat')).toBe('1 seat')
   expect(plural(2, 'seat')).toBe('2 seats')
+})
+
+test('a local time and its zone give one moment', () => {
+  expect(zonedTime('2027-01-05T09:30:00', 'Asia/Kolkata')).toBe(Date.parse('2027-01-05T04:00:00Z'))
+  expect(zonedTime('2027-07-05T09:30:00', 'Europe/London')).toBe(Date.parse('2027-07-05T08:30:00Z'))
 })

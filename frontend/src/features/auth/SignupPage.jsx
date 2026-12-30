@@ -9,6 +9,7 @@ import { FormField } from '@/components/ui/FormField'
 import { Notice } from '@/components/ui/Notice'
 import { errorMessage, fieldErrors } from '@/lib/errors'
 import { useTitle } from '@/lib/useTitle'
+import { phone } from '@/lib/validation'
 
 import { useSignupMutation } from './authApi'
 import { AuthLayout } from './AuthLayout'
@@ -18,10 +19,7 @@ const schema = object({
   role: string().required(),
   fullName: string().trim().required('Enter your full name').max(100, 'At most 100 characters'),
   email: string().trim().required('Enter your email').email('Enter a valid email, e.g. asha@example.com'),
-  // People type spaces and dashes; the server wants +919876543210.
-  phone: string()
-    .transform((value) => value?.replace(/[\s()-]/g, ''))
-    .matches(/^(\+[1-9][0-9]{7,14})?$/, 'Start with the country code, e.g. +91 98765 43210'),
+  phone: phone(),
   password: string().required('Choose a password').min(8, 'Use at least 8 characters'),
 })
 

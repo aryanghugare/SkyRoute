@@ -1,3 +1,6 @@
+import { Link } from 'react-router'
+
+import { Button } from '@/components/ui/Button'
 import { clock, daysLater, duration, flightNumber, money, plural } from '@/lib/format'
 
 import { FareDetails } from './FareDetails'
@@ -22,7 +25,7 @@ function Stop({ time, airport, later = 0, className }) {
   )
 }
 
-export function FlightCard({ flight, travelers }) {
+export function FlightCard({ flight, travelers, cabin }) {
   const { departureAirport: from, arrivalAirport: to, lowestFare: fare, availableSeats: free } = flight
   return (
     <article className="border-line bg-page grid gap-x-8 gap-y-5 rounded-lg border p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
@@ -62,9 +65,19 @@ export function FlightCard({ flight, travelers }) {
         ) : (
           <p className="text-muted">The price is not available right now.</p>
         )}
-        {free > 0 && free <= 9 && (
-          <p className="text-signal font-bold sm:mt-2">Only {plural(free, 'seat')} left</p>
-        )}
+        <div className="flex flex-col items-end gap-2 sm:mt-3 sm:items-start">
+          {free > 0 && free <= 9 && <p className="text-signal leading-snug font-bold">Only {plural(free, 'seat')} left</p>}
+          {fare && (
+            <Button asChild>
+              <Link
+                to={`/book?${new URLSearchParams({ departure: flight.id, travelers, cabin })}`}
+                aria-label={`Book ${flight.airline.name} ${flightNumber(flight.flightNumber)}`}
+              >
+                Book
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
       {fare && <FareDetails flight={flight} />}
     </article>
