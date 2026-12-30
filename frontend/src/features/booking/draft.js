@@ -23,7 +23,8 @@ export const newDraft = (travelers, user) => ({
 export const STEPS = [
   { id: 'travelers', label: 'Travelers' },
   { id: 'seats', label: 'Seats' },
-  { id: 'extras', label: 'Meals and extras' },
+  { id: 'extras', label: 'Extras' },
+  { id: 'review', label: 'Review and pay' },
 ]
 
 /** The step in the address, or the first one before it that is not finished. */
@@ -40,6 +41,27 @@ export function openStep(wanted, draft) {
 
 export const travelerName = ({ firstName, lastName }, index) =>
   `${firstName} ${lastName}`.trim() || `Traveler ${index + 1}`
+
+/** What the server gets. Empty answers are left out. */
+export function toRequest({ departureId, fare, draft, price }) {
+  return {
+    flightInstanceId: departureId,
+    fareId: fare.id,
+    passengers: draft.travelers.map(({ nationality, passportNumber, ...traveler }, index) => ({
+      ...traveler,
+      nationality: nationality || undefined,
+      passportNumber: passportNumber || undefined,
+      seatInstanceId: draft.seatIds[index],
+      flightMealId: draft.mealIds[index] ?? undefined,
+    })),
+    extras: Object.entries(draft.extras)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([id, quantity]) => ({ flightCabinAncillaryId: Number(id), quantity })),
+    contact: draft.contact,
+    // Refused if a price has changed since it was shown.
+    expectedTotal: price.total,
+  }
+}
 
 /** Decimals add up wrong in JavaScript (0.1 + 0.2), so money is added in paise. */
 const paise = (amount) => Math.round(amount * 100)

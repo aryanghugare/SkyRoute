@@ -13,6 +13,12 @@ export const clock = (local) => local.slice(11, 16)
 /** Tue, 5 Jan */
 export const day = (local) => dayFormat.format(asDate(local))
 
+/** 12 Apr 1995 */
+export const calendarDate = (date) =>
+  new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    asDate(date),
+  )
+
 /** M4 11 instead of M411: the airline code is always the first two characters. */
 export const flightNumber = (number) => `${number.slice(0, 2)} ${number.slice(2)}`
 

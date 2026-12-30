@@ -20,7 +20,10 @@ export const routes = [
       { path: 'flights', lazy: page(() => import('@/features/search/ResultsPage'), 'ResultsPage') },
       {
         element: <RequireRole role={ROLES.traveler} />,
-        children: [{ path: 'book', lazy: page(() => import('@/features/booking/BookPage'), 'BookPage') }],
+        children: [
+          { path: 'book', lazy: page(() => import('@/features/booking/BookPage'), 'BookPage') },
+          { path: 'bookings/:id', lazy: page(() => import('@/features/booking/BookingPage'), 'BookingPage') },
+        ],
       },
       {
         element: <RequireRole role={ROLES.airline} />,

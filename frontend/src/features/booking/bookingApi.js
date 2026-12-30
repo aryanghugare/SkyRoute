@@ -6,6 +6,11 @@ export const {
   useSeatsQuery,
   useMealsQuery,
   useExtrasQuery,
+  useCreateBookingMutation,
+  useBookingQuery,
+  useCancelBookingMutation,
+  useInitiatePaymentMutation,
+  useVerifyPaymentMutation,
 } = api.injectEndpoints({
   endpoints: (build) => ({
     departure: build.query({ query: (id) => `/api/flight-instances/${id}` }),
@@ -27,6 +32,26 @@ export const {
         url: `/api/flight-cabin-ancillaries/flight/${flightId}`,
         params: { cabinClass: cabin },
       }),
+    }),
+    createBooking: build.mutation({
+      query: (body) => ({ url: '/api/bookings', method: 'POST', body }),
+      invalidatesTags: (_, error) => (error ? [] : ['Booking']),
+    }),
+    booking: build.query({ query: (id) => `/api/bookings/${id}`, providesTags: ['Booking'] }),
+    /** Possible until it is paid. */
+    cancelBooking: build.mutation({
+      query: (id) => ({ url: `/api/bookings/${id}/cancel`, method: 'PATCH' }),
+      invalidatesTags: ['Booking'],
+    }),
+    /** Asking again returns the same Razorpay order, so nobody can pay twice. */
+    initiatePayment: build.mutation({ query: (id) => ({ url: `/api/bookings/${id}/payment`, method: 'POST' }) }),
+    verifyPayment: build.mutation({
+      query: ({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) => ({
+        url: '/api/payments/verify',
+        method: 'POST',
+        body: { razorpayOrderId, razorpayPaymentId, razorpaySignature },
+      }),
+      invalidatesTags: (_, error) => (error ? [] : ['Booking']),
     }),
   }),
 })

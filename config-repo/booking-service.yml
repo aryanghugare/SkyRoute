@@ -4,6 +4,14 @@ server:
 spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5450}/skyroute_booking
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Opening an order waits for Razorpay, and the first call after a start takes a few seconds.
+          # Below the 10 seconds of the gateway.
+          payment-service:
+            read-timeout: 8000
 
 skyroute:
   booking:

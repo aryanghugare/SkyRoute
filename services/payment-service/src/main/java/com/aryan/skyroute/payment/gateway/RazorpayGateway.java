@@ -37,9 +37,9 @@ public class RazorpayGateway {
     public RazorpayGateway(RazorpaySettings settings) {
         this.settings = settings;
         JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build());
-        // booking-service waits 3 seconds for the answer, so give up a little earlier.
-        requests.setReadTimeout(Duration.ofMillis(2500));
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
+        // booking-service waits 8 seconds for the answer, so give up a little earlier.
+        requests.setReadTimeout(Duration.ofSeconds(5));
         this.http = RestClient.builder()
                 .baseUrl(settings.baseUrl())
                 // Buffered: sends the body with its length instead of in chunks.

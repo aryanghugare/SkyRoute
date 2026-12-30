@@ -27,4 +27,4 @@ async function gateway(args, store, extra) {
 }
 
 /** Features add their endpoints with api.injectEndpoints, next to the pages that use them. */
-export const api = createApi({ baseQuery: gateway, tagTypes: ['MyAirline'], endpoints: () => ({}) })
+export const api = createApi({ baseQuery: gateway, tagTypes: ['MyAirline', 'Booking'], endpoints: () => ({}) })

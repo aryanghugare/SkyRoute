@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { selectUser } from '@/app/session'
 import { Button } from '@/components/ui/Button'
@@ -13,9 +13,18 @@ import { errorMessage } from '@/lib/errors'
 import { zonedTime } from '@/lib/format'
 import { useTitle } from '@/lib/useTitle'
 
-import { useDepartureQuery, useExtrasQuery, useFaresQuery, useMealsQuery, useSeatsQuery } from './bookingApi'
-import { newDraft, openStep, priceOf, STEPS } from './draft'
+import {
+  useCreateBookingMutation,
+  useDepartureQuery,
+  useExtrasQuery,
+  useFaresQuery,
+  useMealsQuery,
+  useSeatsQuery,
+} from './bookingApi'
+import { useCheckout } from './checkout'
+import { newDraft, openStep, priceOf, STEPS, toRequest } from './draft'
 import { ExtrasStep } from './ExtrasStep'
+import { ReviewStep } from './ReviewStep'
 import { SeatsStep } from './SeatsStep'
 import { TravelersStep } from './TravelersStep'
 import { PriceLines, TripLine } from './TripSummary'
@@ -83,6 +92,7 @@ export function BookPage() {
       departure={departure.data}
       fares={fares.data}
       seats={seats.data}
+      onReload={() => [departure, fares, seats, meals, extras].forEach(({ refetch }) => refetch())}
       meals={meals.data ?? []}
       extras={extras.data ?? []}
     />
@@ -106,7 +116,7 @@ function Missing({ title, children }) {
   )
 }
 
-function Steps({ count, cabin, departure, fares, seats, meals, extras }) {
+function Steps({ count, cabin, departure, fares, seats, meals, extras, onReload }) {
   const user = useSelector(selectUser)
   const [params, setParams] = useSearchParams()
   const [draft, setDraft] = useState(() => newDraft(count, user))
@@ -136,12 +146,35 @@ function Steps({ count, cabin, departure, fares, seats, meals, extras }) {
   const orderable = meals.filter(({ advanceBookingHours: hours }) => !hours || hours < hoursLeft)
   const price = priceOf({ fare, draft, seats, meals: orderable, extras })
 
+  const navigate = useNavigate()
+  const [createBooking, { error }] = useCreateBookingMutation()
+  const { pay } = useCheckout()
+  const [busy, setBusy] = useState(false)
+
+  async function bookAndPay() {
+    setBusy(true)
+    const { data: booking } = await createBooking(toRequest({ departureId: departure.id, fare, draft, price }))
+    if (booking) {
+      const payment = await pay(booking)
+      // Replaces this page: going back must not lead to a form that books the same seats again.
+      navigate(`/bookings/${booking.id}`, { replace: true, state: { payment } })
+    } else {
+      setBusy(false)
+    }
+  }
+
+  function lookAtSeatsAgain() {
+    change({ seatIds: draft.seatIds.map(() => null) })
+    onReload()
+    goTo('seats')
+  }
+
   return (
     <div className="wrap grid gap-x-12 gap-y-8 py-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:py-10">
       <div>
         <Progress step={step} draft={draft} onOpen={goTo} />
         <h1 ref={heading} tabIndex={-1} className="mt-8 mb-6 text-3xl outline-none">
-          {['Who is traveling?', 'Choose your seats', 'Meals and extras'][step]}
+          {['Who is traveling?', 'Choose your seats', 'Meals and extras', 'Check and pay'][step]}
         </h1>
         {step === 0 && (
           <TravelersStep
@@ -166,7 +199,25 @@ function Steps({ count, cabin, departure, fares, seats, meals, extras }) {
           />
         )}
         {step === 2 && (
-          <ExtrasStep draft={draft} meals={orderable} extras={extras} currency={fare.currency} onChange={change} />
+          <ExtrasStep draft={draft} meals={orderable} extras={extras} currency={fare.currency} onChange={change}>
+            <Button size="lg" className="self-start max-sm:w-full" onClick={() => goTo('review')}>
+              Continue to review
+            </Button>
+          </ExtrasStep>
+        )}
+        {step === 3 && (
+          <ReviewStep
+            draft={draft}
+            fare={fare}
+            seats={seats}
+            meals={orderable}
+            price={price}
+            busy={busy}
+            error={error}
+            onEdit={goTo}
+            onSeats={lookAtSeatsAgain}
+            onPay={bookAndPay}
+          />
         )}
       </div>
       <aside aria-label="Your trip" className="border-line h-fit rounded-lg border p-5 lg:sticky lg:top-24">
