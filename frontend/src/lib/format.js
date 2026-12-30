@@ -19,6 +19,12 @@ export const calendarDate = (date) =>
     asDate(date),
   )
 
+/** A moment such as 2027-01-05T04:00:00Z, on the clock of this device. */
+export const moment = (instant) =>
+  new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(
+    new Date(instant),
+  )
+
 /** M4 11 instead of M411: the airline code is always the first two characters. */
 export const flightNumber = (number) => `${number.slice(0, 2)} ${number.slice(2)}`
 

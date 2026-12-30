@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { AIRPORTS, flight } from '@/test/data'
+import { AIRPORTS, flight, pageOf } from '@/test/data'
 import { openApp, sessionOf, stubGateway } from '@/test/helpers'
 
 const TRAVELER = sessionOf('ROLE_CUSTOMER')
@@ -59,6 +59,7 @@ const answers = (changes = {}) => ({
   'GET /api/flight-meals/flight/7': [],
   'GET /api/flight-cabin-ancillaries/flight/7': [],
   'GET /api/bookings/9': PENDING,
+  'GET /api/bookings/9/history': [{ id: 1, action: 'CREATED', createdAt: '2098-12-31T23:45:00Z' }],
   'POST /api/bookings': PENDING,
   'POST /api/bookings/9/payment': { razorpayOrderId: 'order_1', keyId: 'key', amount: 5350, currency: 'INR' },
   ...changes,
@@ -191,4 +192,19 @@ test('a late payment is explained as a refund', async () => {
   openApp('/bookings/9', TRAVELER)
   expect(await screen.findByRole('heading', { name: 'You get your money back' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument()
+})
+
+test('my bookings lists trips with their state and filters them', async () => {
+  const summary = { ...PENDING, passengerCount: 1 }
+  const requests = stubGateway({
+    'GET /api/bookings': ({ searchParams }) =>
+      pageOf(searchParams.get('status') ? [] : [{ ...summary, id: 1, status: 'CONFIRMED' }, summary]),
+  })
+  openApp('/bookings', TRAVELER)
+
+  expect(await screen.findByRole('link', { name: /Delhi to Mumbai.*Booked/ })).toHaveAttribute('href', '/bookings/1')
+  expect(screen.getByRole('link', { name: /Not paid/ })).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Which bookings'), 'Cancelled')
+  expect(await screen.findByText('No bookings of this kind')).toBeInTheDocument()
+  expect(requests.at(-1).url.searchParams.get('status')).toBe('CANCELLED')
 })

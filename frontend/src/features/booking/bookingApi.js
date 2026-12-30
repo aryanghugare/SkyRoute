@@ -8,6 +8,8 @@ export const {
   useExtrasQuery,
   useCreateBookingMutation,
   useBookingQuery,
+  useMyBookingsQuery,
+  useBookingHistoryQuery,
   useCancelBookingMutation,
   useInitiatePaymentMutation,
   useVerifyPaymentMutation,
@@ -38,6 +40,8 @@ export const {
       invalidatesTags: (_, error) => (error ? [] : ['Booking']),
     }),
     booking: build.query({ query: (id) => `/api/bookings/${id}`, providesTags: ['Booking'] }),
+    myBookings: build.query({ query: (params) => ({ url: '/api/bookings', params }), providesTags: ['Booking'] }),
+    bookingHistory: build.query({ query: (id) => `/api/bookings/${id}/history`, providesTags: ['Booking'] }),
     /** Possible until it is paid. */
     cancelBooking: build.mutation({
       query: (id) => ({ url: `/api/bookings/${id}/cancel`, method: 'PATCH' }),

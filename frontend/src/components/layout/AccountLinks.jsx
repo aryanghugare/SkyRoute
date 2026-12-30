@@ -25,9 +25,9 @@ export function AccountLinks({ user, onChoose }) {
   }
   return (
     <>
-      <span className="text-muted max-w-56 truncate px-4 max-md:order-first max-md:py-2" title={user.email}>
-        {user.fullName}
-      </span>
+      <NavLink to="/profile" title="Profile" className={navLinkStyle} onClick={onChoose}>
+        <span className="max-w-56 truncate">{user.fullName}</span>
+      </NavLink>
       <Button
         variant="quiet"
         className="max-md:justify-start max-md:px-4"

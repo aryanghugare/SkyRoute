@@ -36,10 +36,11 @@ const session = createSlice({
   initialState: null,
   reducers: {
     loggedIn: (_, { payload: { token, expiresAt, user } }) => ({ token, expiresAt, user }),
+    profileChanged: (state, { payload }) => ({ ...state, user: payload }),
     loggedOut: () => null,
   },
 })
 
-export const { loggedIn, loggedOut } = session.actions
+export const { loggedIn, loggedOut, profileChanged } = session.actions
 export const sessionReducer = session.reducer
 export const selectUser = (state) => state.session?.user ?? null

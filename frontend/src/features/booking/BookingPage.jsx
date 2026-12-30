@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
@@ -6,11 +7,12 @@ import { Notice } from '@/components/ui/Notice'
 import { PageMessage } from '@/components/ui/PageMessage'
 import { CABINS } from '@/features/search/trip'
 import { errorMessage } from '@/lib/errors'
-import { calendarDate, money } from '@/lib/format'
+import { calendarDate, moment, money } from '@/lib/format'
 import { useTitle } from '@/lib/useTitle'
 
-import { useBookingQuery, useCancelBookingMutation } from './bookingApi'
+import { useBookingHistoryQuery, useBookingQuery, useCancelBookingMutation } from './bookingApi'
 import { useCheckout } from './checkout'
+import { downloadTicket } from './eTicket'
 import { FareFacts } from './FareFacts'
 import { statusOf } from './status'
 import { PriceLines, TripLine } from './TripSummary'
@@ -125,6 +127,8 @@ function Booking({ booking, payment }) {
         <p className="mt-2 break-words">
           {booking.contactName}, {booking.contactEmail}, {booking.contactPhone}
         </p>
+
+        <History id={booking.id} />
       </div>
       <aside aria-label="Your trip" className="border-line h-fit rounded-lg border p-5 lg:sticky lg:top-24">
         <TripLine
@@ -149,6 +153,65 @@ function Booking({ booking, payment }) {
   )
 }
 
+function SaveTicket({ booking }) {
+  const [state, setState] = useState('ready')
+  return (
+    <>
+      <Button
+        size="lg"
+        className="mt-6 max-sm:w-full"
+        busy={state === 'busy'}
+        onClick={async () => {
+          setState('busy')
+          setState(await downloadTicket(booking).then(
+            () => 'ready',
+            () => 'failed',
+          ))
+        }}
+      >
+        <Download className="size-5" aria-hidden />
+        Download e-ticket (PDF)
+      </Button>
+      {state === 'failed' && (
+        <Notice tone="error" className="mt-4">
+          The PDF could not be made. Check your connection and try again.
+        </Notice>
+      )}
+    </>
+  )
+}
+
+const EVENTS = {
+  CREATED: 'Booking started',
+  CONFIRMED: 'Paid, tickets issued',
+  PAYMENT_FAILED: 'Payment failed',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Not paid in time',
+  REFUND_DUE: 'Paid too late, refund due',
+}
+
+/** What happened so far. Left out if it cannot be loaded: the page works without it. */
+function History({ id }) {
+  const { data: events = [] } = useBookingHistoryQuery(id)
+  return (
+    events.length > 0 && (
+      <>
+        <h2 className="mt-10 text-xl">What happened so far</h2>
+        <ol className="mt-3 flex flex-col gap-2">
+          {events.map(({ id: eventId, action, createdAt }) => (
+            <li key={eventId} className="flex flex-wrap justify-between gap-x-6">
+              {EVENTS[action] ?? action}
+              <time dateTime={createdAt} className="text-muted">
+                {moment(createdAt)}
+              </time>
+            </li>
+          ))}
+        </ol>
+      </>
+    )
+  )
+}
+
 function Head({ title, children }) {
   return (
     <div role="status">
@@ -168,6 +231,7 @@ function Status({ booking, payment }) {
   return (
     <>
       <Head title={title}>{text}</Head>
+      {(booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && <SaveTicket booking={booking} />}
       {booking.status !== 'CONFIRMED' && booking.status !== 'COMPLETED' && (
         <Button asChild className="mt-5">
           <Link to="/">Search flights</Link>

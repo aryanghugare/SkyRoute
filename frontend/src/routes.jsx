@@ -22,12 +22,17 @@ export const routes = [
         element: <RequireRole role={ROLES.traveler} />,
         children: [
           { path: 'book', lazy: page(() => import('@/features/booking/BookPage'), 'BookPage') },
+          { path: 'bookings', lazy: page(() => import('@/features/booking/MyBookingsPage'), 'MyBookingsPage') },
           { path: 'bookings/:id', lazy: page(() => import('@/features/booking/BookingPage'), 'BookingPage') },
         ],
       },
       {
         element: <RequireRole role={ROLES.airline} />,
         children: [{ path: 'airline', lazy: page(() => import('@/features/airline/AirlinePage'), 'AirlinePage') }],
+      },
+      {
+        element: <RequireRole />,
+        children: [{ path: 'profile', lazy: page(() => import('@/features/auth/ProfilePage'), 'ProfilePage') }],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

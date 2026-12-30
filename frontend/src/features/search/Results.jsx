@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/Notice'
 import { PageMessage } from '@/components/ui/PageMessage'
+import { Pages } from '@/components/ui/Pages'
 import { Select } from '@/components/ui/SelectField'
 import { cn } from '@/lib/cn'
 import { errorMessage } from '@/lib/errors'
@@ -205,22 +206,6 @@ function FilterSheet({ active, total, busy, onClear, children }) {
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  )
-}
-
-function Pages({ page, last, onChange }) {
-  return (
-    <nav aria-label="Pages" className="mt-8 flex items-center justify-center gap-4">
-      <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(Math.min(page - 1, last))}>
-        Previous
-      </Button>
-      <span>
-        Page {page} of {last}
-      </span>
-      <Button variant="secondary" disabled={page >= last} onClick={() => onChange(page + 1)}>
-        Next
-      </Button>
-    </nav>
   )
 }
 

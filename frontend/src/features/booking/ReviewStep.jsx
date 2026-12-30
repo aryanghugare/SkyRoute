@@ -1,3 +1,5 @@
+import { Link } from 'react-router'
+
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/Notice'
 import { errorMessage } from '@/lib/errors'
@@ -50,6 +52,15 @@ export function ReviewStep({ draft, fare, seats, meals, price, busy, error, onEd
         {error && (
           <Notice tone="error" className="mb-5">
             <p>{errorMessage(error)}</p>
+            {error.status === 409 && (
+              <p>
+                Started this booking before? Then you can still pay for it under{' '}
+                <Link to="/bookings" className="font-bold underline underline-offset-4">
+                  My bookings
+                </Link>
+                .
+              </p>
+            )}
             {error.status === 409 && (
               <Button variant="secondary" className="mt-3" onClick={onSeats}>
                 Look at the seats again
