@@ -172,10 +172,10 @@ test('the departures of a day can be filtered and one can be cancelled', async (
   await userEvent.selectOptions(await screen.findByLabelText('Status'), 'Cancelled')
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-  // Back in the list of that day; the form has gone, and with it its own "Cancelled" option.
-  await waitFor(() => expect(router.state.location.pathname).toBe('/airline/departures'))
+  // Back in the list of that day. The badge is meant, not the "Cancelled" option of the form that is closing.
+  expect(await screen.findByText('Cancelled', { selector: 'span' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/airline/departures')
   expect(router.state.location.search).toBe('?date=2099-01-05')
-  expect(await screen.findByText('Cancelled')).toBeInTheDocument()
   expect(requests.find(({ method }) => method === 'PUT').body).toEqual({
     departureTime: '2099-01-05T09:30',
     arrivalTime: '2099-01-05T11:45',
