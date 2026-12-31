@@ -3,13 +3,12 @@ import { Link } from 'react-router'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Confirm } from '@/components/ui/Confirm'
-import { Notice } from '@/components/ui/Notice'
 import { PageMessage } from '@/components/ui/PageMessage'
-import { errorMessage } from '@/lib/errors'
 import { calendarDate } from '@/lib/format'
 
 import { useAircraftQuery, useRetireAircraftMutation } from './airlineApi'
 import { AIRCRAFT_STATUS, seatsOf } from './labels'
+import { Failed, Loading, Title } from './parts'
 
 /** The fleet: every aircraft of the airline, the retired ones last. */
 export function AircraftPage() {
@@ -17,22 +16,18 @@ export function AircraftPage() {
   const fleet = [...(data ?? [])].sort((a, b) => (a.status === 'RETIRED') - (b.status === 'RETIRED'))
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl sm:text-4xl">Aircraft</h1>
-        <Button asChild>
-          <Link to="/airline/aircraft/new">Add aircraft</Link>
-        </Button>
-      </div>
+      <Title
+        action={
+          <Button asChild>
+            <Link to="/airline/aircraft/new">Add aircraft</Link>
+          </Button>
+        }
+      >
+        Aircraft
+      </Title>
       <div className="mt-8" aria-busy={isLoading}>
-        {error && (
-          <Notice tone="error">
-            <p>{errorMessage(error)}</p>
-            <Button variant="secondary" className="mt-3" onClick={refetch}>
-              Try again
-            </Button>
-          </Notice>
-        )}
-        {isLoading && <div className="bg-panel h-64 animate-pulse rounded-lg" />}
+        {error && <Failed error={error} onRetry={refetch} />}
+        {isLoading && <Loading />}
         {data?.length === 0 && (
           <PageMessage title="No aircraft yet" className="py-4">
             A flight needs an aircraft: its cabins decide which seats you can sell.

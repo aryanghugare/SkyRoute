@@ -44,7 +44,7 @@ test('the overview adds up the week ahead', async () => {
   openApp('/airline', OWNER)
 
   expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
-  const tile = (label) => within(screen.getByText(label).closest('div'))
+  const tile = (label) => within(screen.getByText(label, { selector: 'dt' }).closest('div'))
   await waitFor(() => expect(tile('Seats sold').getByText('70')).toBeInTheDocument())
   expect(tile('Seats sold').getByText('of 200, 35%')).toBeInTheDocument()
   expect(tile('Departures').getByText('2')).toBeInTheDocument()

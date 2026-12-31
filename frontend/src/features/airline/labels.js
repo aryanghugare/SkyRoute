@@ -33,3 +33,21 @@ export function seatsOf(aircraft) {
   )
   return `${aircraft.seatingCapacity} seats: ${cabins.join(', ')}`
 }
+
+/** How often a schedule flies. */
+export const RECURRENCE = {
+  DAILY: 'Every day',
+  WEEKLY: 'Once a week',
+  CUSTOM: 'On chosen days',
+  NONE: 'Once',
+}
+
+export const DAYS = [
+  ['MONDAY', 'Mon'],
+  ['TUESDAY', 'Tue'],
+  ['WEDNESDAY', 'Wed'],
+  ['THURSDAY', 'Thu'],
+  ['FRIDAY', 'Fri'],
+  ['SATURDAY', 'Sat'],
+  ['SUNDAY', 'Sun'],
+]
