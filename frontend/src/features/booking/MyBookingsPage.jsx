@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/Notice'
 import { PageMessage } from '@/components/ui/PageMessage'
@@ -19,13 +20,6 @@ const FILTERS = {
   PENDING: 'Not paid yet',
   CANCELLED: 'Cancelled',
   EXPIRED: 'Expired',
-}
-
-const TONES = {
-  good: 'bg-good-soft text-good',
-  todo: 'bg-sky-soft text-sky-deep',
-  quiet: 'bg-panel text-muted',
-  bad: 'bg-danger-soft text-danger',
 }
 
 export function MyBookingsPage() {
@@ -124,7 +118,7 @@ function Row({ booking }) {
           </span>
         </span>
         <span className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-center sm:gap-2">
-          <span className={cn('rounded-full px-3 py-0.5 text-[0.9375rem] font-bold', TONES[tone])}>{label}</span>
+          <Badge tone={tone}>{label}</Badge>
           <span className="font-data font-bold">{money(booking.totalAmount, booking.currency)}</span>
         </span>
       </Link>

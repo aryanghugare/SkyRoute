@@ -14,7 +14,7 @@ export function Header() {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const links = linksFor(user).map(({ to, label }) => (
-    <NavLink key={to} to={to} end className={navLinkStyle} onClick={close}>
+    <NavLink key={to} to={to} className={navLinkStyle} onClick={close}>
       {label}
     </NavLink>
   ))

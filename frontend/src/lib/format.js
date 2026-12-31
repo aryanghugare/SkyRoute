@@ -13,6 +13,12 @@ export const clock = (local) => local.slice(11, 16)
 /** Tue, 5 Jan */
 export const day = (local) => dayFormat.format(asDate(local))
 
+/** Tue 5, short enough for the axis of a chart */
+export function shortDay(local) {
+  const parts = Object.fromEntries(dayFormat.formatToParts(asDate(local)).map(({ type, value }) => [type, value]))
+  return `${parts.weekday} ${parts.day}`
+}
+
 /** 12 Apr 1995 */
 export const calendarDate = (date) =>
   new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
@@ -46,6 +52,9 @@ export function money(amount, currency = 'INR') {
     amount,
   )
 }
+
+/** 12,480 */
+export const count = (number) => new Intl.NumberFormat(LOCALE).format(number)
 
 export const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 

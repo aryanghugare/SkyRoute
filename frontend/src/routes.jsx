@@ -28,7 +28,18 @@ export const routes = [
       },
       {
         element: <RequireRole role={ROLES.airline} />,
-        children: [{ path: 'airline', lazy: page(() => import('@/features/airline/AirlinePage'), 'AirlinePage') }],
+        children: [
+          {
+            path: 'airline',
+            lazy: page(() => import('@/features/airline/AirlinePage'), 'AirlinePage'),
+            children: [
+              { index: true, lazy: page(() => import('@/features/airline/Overview'), 'Overview') },
+              { path: 'aircraft', lazy: page(() => import('@/features/airline/AircraftPage'), 'AircraftPage') },
+              { path: 'aircraft/new', lazy: page(() => import('@/features/airline/AircraftForm'), 'AircraftForm') },
+              { path: 'aircraft/:id', lazy: page(() => import('@/features/airline/AircraftForm'), 'AircraftForm') },
+            ],
+          },
+        ],
       },
       {
         element: <RequireRole />,
