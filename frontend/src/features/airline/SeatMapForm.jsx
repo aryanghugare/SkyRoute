@@ -1,26 +1,17 @@
 import { Form, Formik } from 'formik'
-import { number, object, string } from 'yup'
+import { object, string } from 'yup'
 
 import { Button } from '@/components/ui/Button'
 import { Confirm } from '@/components/ui/Confirm'
 import { FormField } from '@/components/ui/FormField'
 import { Notice } from '@/components/ui/Notice'
 import { errorMessage, fieldErrors } from '@/lib/errors'
+import { amount, whole } from '@/lib/validation'
 
 import { useDeleteSeatMapMutation, useSaveSeatMapMutation } from './cabinsApi'
 import { CABIN_TYPE } from './labels'
 
-const whole = () =>
-  number()
-    .transform((value, typed) => (String(typed).trim() === '' ? undefined : value))
-    .typeError('Enter a whole number')
-    .integer('Enter a whole number')
 const rows = (what) => whole().required(`Enter the ${what}`).min(1, 'From 1').max(99, 'At most 99')
-const amount = () =>
-  number()
-    .transform((value, typed) => (String(typed).trim() === '' ? undefined : value))
-    .typeError('Enter an amount')
-    .min(0, 'Not below 0')
 
 /** 3-3 has six seats in a row. */
 const perRow = (layout) => (/^[1-5](-[1-5]){1,2}$/.test(layout) ? layout.split('-').reduce((sum, n) => sum + Number(n), 0) : 0)

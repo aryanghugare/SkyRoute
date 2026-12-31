@@ -1,3 +1,5 @@
+import { Field as FormikField } from 'formik'
+
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/Notice'
 import { errorMessage } from '@/lib/errors'
@@ -25,3 +27,13 @@ export function Failed({ error, onRetry }) {
 }
 
 export const Loading = () => <div className="bg-panel h-64 animate-pulse rounded-lg" />
+
+/** A checkbox of the Formik form around it. */
+export function Check({ name, children }) {
+  return (
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 leading-snug">
+      <FormikField type="checkbox" name={name} className="accent-sky size-5 shrink-0" />
+      {children}
+    </label>
+  )
+}

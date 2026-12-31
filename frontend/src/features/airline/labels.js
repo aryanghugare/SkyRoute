@@ -59,3 +59,34 @@ export const CABIN_TYPE = {
   BUSINESS: { label: 'Business', seats: 'businessSeats' },
   FIRST: { label: 'First', seats: 'firstClassSeats' },
 }
+
+export const FARE_TYPE = {
+  BASIC: 'Basic',
+  STANDARD: 'Standard',
+  FLEX: 'Flex',
+  REFUNDABLE: 'Refundable',
+  STUDENT: 'Student',
+  SENIOR: 'Senior',
+  MILITARY: 'Military',
+}
+
+/** Everything a fare can include, in the order travelers care about. */
+export const BENEFITS = [
+  ['complimentaryMeals', 'Meal'],
+  ['premiumMealChoice', 'Premium meal choice'],
+  ['complimentaryBeverages', 'Drinks'],
+  ['advanceSeatSelection', 'Seat selection in advance'],
+  ['preferredSeatChoice', 'Preferred seats'],
+  ['extraSeatSpace', 'Extra seat space'],
+  ['guaranteedSeatTogether', 'Seats together'],
+  ['priorityCheckin', 'Priority check-in'],
+  ['priorityBoarding', 'Priority boarding'],
+  ['fastTrackSecurity', 'Fast track at security'],
+  ['loungeAccess', 'Lounge'],
+  ['airportTransfer', 'Airport transfer'],
+  ['inFlightInternet', 'Internet on board'],
+  ['inFlightEntertainment', 'Entertainment on board'],
+  ['freeDateChange', 'Free date change'],
+  ['partialRefund', 'Partial refund'],
+  ['fullRefund', 'Full refund'],
+]

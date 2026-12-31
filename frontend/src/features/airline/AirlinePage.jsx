@@ -16,6 +16,7 @@ const SECTIONS = [
   { to: '/airline/aircraft', label: 'Aircraft' },
   { to: '/airline/cabins', label: 'Cabins' },
   { to: '/airline/flights', label: 'Flights' },
+  { to: '/airline/fares', label: 'Fares' },
   { to: '/airline/schedules', label: 'Schedules' },
   { to: '/airline/departures', label: 'Departures' },
 ]

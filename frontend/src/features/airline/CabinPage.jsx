@@ -1,6 +1,6 @@
 import { Form, Formik } from 'formik'
 import { Link, useNavigate, useParams } from 'react-router'
-import { number, object, string } from 'yup'
+import { object, string } from 'yup'
 
 import { Button } from '@/components/ui/Button'
 import { Confirm } from '@/components/ui/Confirm'
@@ -8,6 +8,7 @@ import { FormField } from '@/components/ui/FormField'
 import { Notice } from '@/components/ui/Notice'
 import { PageMessage } from '@/components/ui/PageMessage'
 import { errorMessage, fieldErrors } from '@/lib/errors'
+import { whole } from '@/lib/validation'
 
 import { useAircraftQuery } from './airlineApi'
 import { useCabinQuery, useDeleteCabinMutation, useSaveCabinMutation, useSeatMapQuery } from './cabinsApi'
@@ -16,13 +17,7 @@ import { Loading } from './parts'
 import { SeatGrid } from './SeatGrid'
 import { SeatMapForm } from './SeatMapForm'
 
-const inches = (most) =>
-  number()
-    .transform((value, typed) => (String(typed).trim() === '' ? undefined : value))
-    .typeError('Enter a whole number')
-    .integer('Enter a whole number')
-    .positive('Above 0')
-    .max(most, `At most ${most}`)
+const inches = (most) => whole().positive('Above 0').max(most, `At most ${most}`)
 
 const schema = object({
   description: string().trim().max(255, 'At most 255 characters'),

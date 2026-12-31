@@ -1,6 +1,6 @@
 import { Form, Formik } from 'formik'
 import { Link, useNavigate, useParams } from 'react-router'
-import { number, object, string } from 'yup'
+import { object, string } from 'yup'
 
 import { Button } from '@/components/ui/Button'
 import { FormField } from '@/components/ui/FormField'
@@ -9,16 +9,11 @@ import { PageMessage } from '@/components/ui/PageMessage'
 import { SelectField } from '@/components/ui/SelectField'
 import { useAirportsQuery } from '@/features/search/searchApi'
 import { errorMessage, fieldErrors } from '@/lib/errors'
+import { whole } from '@/lib/validation'
 
 import { useAircraftQuery, useSaveAircraftMutation } from './airlineApi'
 import { AIRCRAFT_STATUS, CABINS } from './labels'
 
-/** An empty box is no number at all, not a wrong one. */
-const whole = (message = 'Enter a whole number') =>
-  number()
-    .transform((value, typed) => (String(typed).trim() === '' ? undefined : value))
-    .typeError(message)
-    .integer(message)
 const seats = () => whole().min(0, 'Not below 0').max(900, 'At most 900')
 
 const schema = object({
