@@ -51,3 +51,11 @@ export const DAYS = [
   ['SATURDAY', 'Sat'],
   ['SUNDAY', 'Sun'],
 ]
+
+/** A cabin type of the server: its name and the field of an aircraft that holds its seats. */
+export const CABIN_TYPE = {
+  ECONOMY: { label: 'Economy', seats: 'economySeats' },
+  PREMIUM_ECONOMY: { label: 'Premium economy', seats: 'premiumEconomySeats' },
+  BUSINESS: { label: 'Business', seats: 'businessSeats' },
+  FIRST: { label: 'First', seats: 'firstClassSeats' },
+}

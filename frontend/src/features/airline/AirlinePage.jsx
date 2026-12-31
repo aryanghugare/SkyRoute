@@ -14,6 +14,7 @@ import { RegisterAirline } from './RegisterAirline'
 const SECTIONS = [
   { to: '/airline', label: 'Overview', end: true },
   { to: '/airline/aircraft', label: 'Aircraft' },
+  { to: '/airline/cabins', label: 'Cabins' },
   { to: '/airline/flights', label: 'Flights' },
   { to: '/airline/schedules', label: 'Schedules' },
   { to: '/airline/departures', label: 'Departures' },
