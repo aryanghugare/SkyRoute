@@ -264,7 +264,7 @@ function Progress({ step, draft, onOpen }) {
               <span
                 className={cn(
                   'font-data flex size-8 items-center justify-center rounded-full border-2 text-sm font-bold',
-                  index <= step ? 'border-sky bg-sky text-white' : 'border-line bg-page text-muted',
+                  index <= step ? 'border-sky bg-sky text-on-sky' : 'border-line bg-page text-muted',
                 )}
               >
                 {done ? <Check className="size-4" aria-hidden /> : index + 1}

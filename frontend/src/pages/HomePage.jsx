@@ -71,7 +71,7 @@ export function HomePage() {
       </section>
 
       {!user && (
-        <section className="bg-sky-deep text-white">
+        <section className="bg-band text-white">
           <div className="wrap flex flex-col gap-8 py-16 md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl">
               <h2 className="text-3xl sm:text-4xl">Do you run an airline?</h2>

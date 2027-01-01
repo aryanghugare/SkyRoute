@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Colours by what they do, not by how they look, so a dark theme only has to change this block.
+ * Colours by what they do, not by how they look, so the dark theme below only has to change this block.
  * sky = the brand, signal = the one thing to do next on a page.
  */
 @theme {
@@ -24,6 +24,32 @@
   --color-danger-soft: #fdeae6;
   --color-good: #14693f;
   --color-good-soft: #e2f4ea;
+  /* Text on a sky fill, and the dark blue band behind white text. */
+  --color-on-sky: #ffffff;
+  --color-band: #123a8f;
+}
+
+/*
+ * The dark theme. index.html sets data-theme before the first paint, from the choice the person
+ * made or else from the setting of the device. Every pair of text and background keeps 4.5:1.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #e9eef8;
+  --color-muted: #a9b6cc;
+  --color-line: #2b3b58;
+  --color-control: #8494b0;
+  --color-page: #0e1726;
+  --color-panel: #172338;
+  --color-sky: #8db8ff;
+  --color-sky-deep: #c3d9ff;
+  --color-sky-soft: #1c3157;
+  --color-danger: #ff9f91;
+  --color-danger-soft: #431a13;
+  --color-good: #7ddba8;
+  --color-good-soft: #12372a;
+  --color-on-sky: #0e1726;
+  --color-band: #14284f;
 }
 
 @layer base {

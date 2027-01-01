@@ -25,7 +25,7 @@ export function ResultsPage() {
   useTitle(complete ? `${from.city.name} to ${to.city.name}` : 'Search flights')
   return (
     <>
-      <div className="bg-sky-deep text-white">
+      <div className="bg-band text-white">
         <div className="wrap py-4 sm:py-6">
           {complete && (
             <div className="flex items-center justify-between gap-4 sm:hidden">

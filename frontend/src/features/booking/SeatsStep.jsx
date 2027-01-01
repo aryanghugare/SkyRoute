@@ -141,7 +141,7 @@ export function SeatsStep({ draft, seats, currency, onChange, onDone }) {
                       'font-data flex aspect-square w-full items-center justify-center rounded-t-lg rounded-b-sm border-2 text-sm font-bold',
                       free ? 'border-sky bg-page hover:bg-sky-soft' : 'border-line bg-line cursor-not-allowed!',
                       free && seat.extraLegroom && 'bg-sky-soft',
-                      owner !== -1 && 'bg-sky hover:bg-sky-deep text-white',
+                      owner !== -1 && 'bg-sky hover:bg-sky-deep text-on-sky',
                     )}
                   >
                     {owner !== -1 && owner + 1}

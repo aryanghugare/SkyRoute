@@ -6,6 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Search flights across airlines, choose your seats and get your e-ticket by email." />
     <title>SkyRoute</title>
+    <script>
+      // Before the first paint, so a dark page never flashes white. src/lib/theme.js does the rest.
+      try {
+        var theme = localStorage.getItem('skyroute.theme')
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.dataset.theme = theme
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

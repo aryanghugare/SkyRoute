@@ -8,6 +8,7 @@ import { selectUser } from '@/app/session'
 import { AccountLinks } from './AccountLinks'
 import { Logo } from './Logo'
 import { linksFor, navLinkStyle } from './navigation'
+import { ThemeToggle } from './ThemeToggle'
 
 export function Header() {
   const user = useSelector(selectUser)
@@ -28,17 +29,21 @@ export function Header() {
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {links}
           <AccountLinks user={user} />
+          <ThemeToggle />
         </nav>
-        <button
-          type="button"
-          className="hover:bg-sky-soft -mr-2 flex size-11 items-center justify-center rounded-md md:hidden"
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
-          aria-controls="phone-menu"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X aria-hidden /> : <Menu aria-hidden />}
-        </button>
+        <div className="-mr-2 flex items-center md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="hover:bg-sky-soft flex size-11 items-center justify-center rounded-md"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+            aria-controls="phone-menu"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X aria-hidden /> : <Menu aria-hidden />}
+          </button>
+        </div>
       </div>
       {open && (
         <nav id="phone-menu" aria-label="Main" className="wrap border-line flex flex-col gap-1 border-t py-3 md:hidden">

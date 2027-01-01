@@ -179,7 +179,7 @@ function FilterSheet({ active, total, busy, onClear, children }) {
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="bg-ink/60 fixed inset-0 z-50 lg:hidden" />
+        <Dialog.Overlay className="bg-black/60 fixed inset-0 z-50 lg:hidden" />
         <Dialog.Content
           aria-describedby={undefined}
           className="bg-page fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col shadow-xl lg:hidden"

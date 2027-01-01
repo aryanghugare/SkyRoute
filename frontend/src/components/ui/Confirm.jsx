@@ -11,7 +11,7 @@ export function Confirm({ title, text, confirmLabel, cancelLabel = 'Cancel', bus
     <AlertDialog.Root>
       <AlertDialog.Trigger asChild>{children}</AlertDialog.Trigger>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="bg-ink/60 fixed inset-0 z-50" />
+        <AlertDialog.Overlay className="bg-black/60 fixed inset-0 z-50" />
         <AlertDialog.Content className="bg-page fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-1/2 rounded-lg p-6 shadow-xl">
           <AlertDialog.Title className="text-2xl">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-muted mt-3">{text}</AlertDialog.Description>
