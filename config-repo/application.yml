@@ -31,6 +31,8 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6380}
+      # Give up quickly: nothing here may wait long for Redis.
+      connect-timeout: 500ms
       timeout: 500ms
 
   kafka:

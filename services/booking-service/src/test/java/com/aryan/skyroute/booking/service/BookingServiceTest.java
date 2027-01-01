@@ -22,6 +22,7 @@ import com.aryan.skyroute.common.dto.FareResponse;
 import com.aryan.skyroute.common.dto.FlightCabinAncillaryResponse;
 import com.aryan.skyroute.common.dto.FlightInstanceResponse;
 import com.aryan.skyroute.common.dto.FlightMealResponse;
+import com.aryan.skyroute.common.dto.SeatHoldRequest;
 import com.aryan.skyroute.common.dto.SeatInstanceResponse;
 import com.aryan.skyroute.common.enums.AirlineStatus;
 import com.aryan.skyroute.common.enums.BookingStatus;
@@ -34,11 +35,13 @@ import com.aryan.skyroute.common.event.BookingConfirmedEvent;
 import com.aryan.skyroute.common.exception.BadRequestException;
 import com.aryan.skyroute.common.exception.ConflictException;
 import com.aryan.skyroute.common.exception.ResourceNotFoundException;
+import com.aryan.skyroute.common.exception.ServiceUnavailableException;
 import com.aryan.skyroute.common.security.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
@@ -53,10 +56,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -81,7 +86,7 @@ class BookingServiceTest {
     private final AuditLog audit = mock(AuditLog.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final BookingService service = new BookingService(repository,
-            new BookingPlanner(flights, pricing, seats, ancillaries), mock(AirlineClient.class), payments,
+            new BookingPlanner(flights, pricing, seats, ancillaries), mock(AirlineClient.class), payments, seats,
             new BookingSettings(Duration.ofMinutes(15), DELHI),
             new TransactionTemplate(mock(PlatformTransactionManager.class)), audit, events);
 
@@ -98,6 +103,7 @@ class BookingServiceTest {
         when(ancillaries.getExtras(any())).thenReturn(List.of(FlightCabinAncillaryResponse.builder().id(8L)
                 .flightId(5L).cabinClass(CabinClassType.ECONOMY).name("Extra 10 kg").price(new BigDecimal("1200"))
                 .maxQuantity(3).available(true).build()));
+        when(seats.hold(any())).thenReturn(true);
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
     }
 
@@ -179,6 +185,51 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.create(TRAVELER, request(0, null, passenger(11L, null))))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("1A");
         verify(repository, never()).save(any());
+        // The hold this attempt took is given back: no booking stands behind it.
+        verify(seats).release(anyString(), eq(List.of(11L)));
+    }
+
+    @Test
+    void theSeatsAreHeldForTheTimeToPayBeforeAnythingIsSaved() {
+        BookingResponse booking =
+                service.create(TRAVELER, request(0, null, passenger(11L, null), passenger(12L, null)));
+
+        InOrder order = inOrder(seats, repository);
+        order.verify(seats).hold(new SeatHoldRequest(booking.reference(), 9L, Set.of(11L, 12L), 900));
+        order.verify(repository).save(any());
+        verify(seats, never()).release(any(), any());
+    }
+
+    @Test
+    void aSeatSomeoneElseHoldsNeverReachesTheDatabase() {
+        when(seats.hold(any())).thenThrow(new ConflictException("Someone else is booking seat 1A"));
+
+        assertThatThrownBy(() -> service.create(TRAVELER, request(0, null, passenger(11L, null))))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("1A");
+        verify(repository, never()).lockDeparture(any());
+        verify(repository, never()).save(any());
+        verify(seats, never()).release(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void withoutTheHoldsTheDatabaseAloneDecides(boolean seatServiceAnswers) {
+        if (seatServiceAnswers) {
+            when(seats.hold(any())).thenReturn(false);
+        } else {
+            when(seats.hold(any())).thenThrow(new ServiceUnavailableException("seats are down"));
+        }
+
+        assertThat(service.create(TRAVELER, request(0, null, passenger(11L, null))).status())
+                .isEqualTo(BookingStatus.PENDING);
+        verify(repository).lockDeparture(9L);
+        verify(repository).findTakenSeats(eq(List.of(11L)), any());
+
+        // Nothing was held, so there is nothing to give back when the database says no.
+        when(repository.findTakenSeats(any(), any())).thenReturn(List.of("1A"));
+        assertThatThrownBy(() -> service.create(TRAVELER, request(0, null, passenger(11L, null))))
+                .isInstanceOf(ConflictException.class);
+        verify(seats, never()).release(any(), any());
     }
 
     @Test
@@ -306,14 +357,18 @@ class BookingServiceTest {
     @Test
     void aFailedPaymentEndsOnlyAnUnpaidBooking() {
         Booking booking = saved(BookingStatus.PENDING);
+        booking.setReference("K7QX2M");
         service.paymentFailed(1L, "Card declined");
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.FAILED);
+        // Its seat is free at once, not only when the time to pay is over.
+        verify(seats).release("K7QX2M", List.of(11L));
 
         // The failed attempt is reported after the successful one.
         Booking paid = saved(BookingStatus.CONFIRMED);
         service.paymentFailed(1L, "Card declined");
         assertThat(paid.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         verify(audit, times(1)).record(any(), eq(AuditAction.PAYMENT_FAILED), isNull(), eq("Card declined"));
+        verify(seats, times(1)).release(any(), any());
     }
 
     @Test
@@ -334,8 +389,12 @@ class BookingServiceTest {
 
         assertThatThrownBy(() -> service.cancel(stranger, 1L)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.get(stranger, 1L)).isInstanceOf(ResourceNotFoundException.class);
+        verify(seats, never()).release(any(), any());
+        booking.setReference("K7QX2M");
         assertThat(service.cancel(TRAVELER, 1L).status()).isEqualTo(BookingStatus.CANCELLED);
+        verify(seats).release("K7QX2M", List.of(11L));
         booking.setStatus(BookingStatus.CONFIRMED);
         assertThatThrownBy(() -> service.cancel(TRAVELER, 1L)).isInstanceOf(ConflictException.class);
+        verify(seats, times(1)).release(any(), any());
     }
 }

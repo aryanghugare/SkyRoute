@@ -75,6 +75,10 @@ public class SeatInstance {
     @Column(nullable = false, length = 20)
     private SeatAvailabilityStatus status;
 
+    /** The reference of the booking that has this seat, once it is BOOKED. */
+    @Column(length = 20)
+    private String bookedBy;
+
     /** Two people changing the same seat at the same moment: the second one fails. */
     @Version
     private long version;

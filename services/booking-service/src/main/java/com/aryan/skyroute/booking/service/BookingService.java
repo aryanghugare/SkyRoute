@@ -2,6 +2,7 @@ package com.aryan.skyroute.booking.service;
 
 import com.aryan.skyroute.booking.client.AirlineClient;
 import com.aryan.skyroute.booking.client.PaymentClient;
+import com.aryan.skyroute.booking.client.SeatClient;
 import com.aryan.skyroute.booking.config.BookingSettings;
 import com.aryan.skyroute.booking.dto.AuditResponse;
 import com.aryan.skyroute.booking.dto.BookingRequest;
@@ -16,10 +17,12 @@ import com.aryan.skyroute.booking.repository.BookingSpecification;
 import com.aryan.skyroute.common.dto.PageResponse;
 import com.aryan.skyroute.common.dto.PaymentInitiateRequest;
 import com.aryan.skyroute.common.dto.PaymentInitiateResponse;
+import com.aryan.skyroute.common.dto.SeatHoldRequest;
 import com.aryan.skyroute.common.enums.BookingStatus;
 import com.aryan.skyroute.common.enums.UserRole;
 import com.aryan.skyroute.common.exception.ConflictException;
 import com.aryan.skyroute.common.exception.ResourceNotFoundException;
+import com.aryan.skyroute.common.exception.ServiceUnavailableException;
 import com.aryan.skyroute.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +36,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 @Slf4j
@@ -45,6 +50,7 @@ public class BookingService {
     private final BookingPlanner planner;
     private final AirlineClient airlines;
     private final PaymentClient payments;
+    private final SeatClient seats;
     private final BookingSettings settings;
     private final TransactionTemplate transaction;
     private final AuditLog audit;
@@ -53,23 +59,67 @@ public class BookingService {
     /**
      * Saves the booking as PENDING. Its seats are kept until it is paid or expires. The calls to other
      * services happen before the transaction, so no database connection waits for them.
+     *
+     * <p>The seats are first held in Redis. That turns away everyone else who wants the same seat within a
+     * millisecond, before they reach the database. The database check stays: it is what decides.
      */
     public BookingResponse create(CurrentUser user, BookingRequest request) {
         Booking booking = planner.plan(request);
         booking.setUserId(user.id());
         booking.setExpiresAt(Instant.now().plus(settings.paymentWindow()));
-        List<Long> seatIds = booking.getPassengers().stream().map(Passenger::getSeatInstanceId).toList();
-        return transaction.execute(tx -> {
-            bookings.lockDeparture(booking.getFlightInstanceId());
-            List<String> taken = bookings.findTakenSeats(seatIds, Instant.now());
-            if (!taken.isEmpty()) {
-                throw new ConflictException("Someone else is booking seat " + String.join(", ", taken));
+        booking.setReference(newReference());
+        List<Long> seatIds = seatIdsOf(booking);
+        boolean held = holdSeats(booking, seatIds);
+        try {
+            return transaction.execute(tx -> {
+                bookings.lockDeparture(booking.getFlightInstanceId());
+                List<String> taken = bookings.findTakenSeats(seatIds, Instant.now());
+                if (!taken.isEmpty()) {
+                    throw new ConflictException("Someone else is booking seat " + String.join(", ", taken));
+                }
+                bookings.save(booking);
+                audit.record(booking, AuditAction.CREATED, user, null);
+                return BookingMapper.toResponse(booking);
+            });
+        } catch (RuntimeException e) {
+            if (held) {
+                // Nothing was saved, so the seats must not stay held for a booking that does not exist.
+                releaseSeats(booking.getReference(), seatIds);
             }
-            booking.setReference(newReference());
-            bookings.save(booking);
-            audit.record(booking, AuditAction.CREATED, user, null);
-            return BookingMapper.toResponse(booking);
-        });
+            throw e;
+        }
+    }
+
+    /**
+     * Returns false if the holds cannot be reached. The booking then goes on: the database alone still
+     * makes sure that a seat is sold once.
+     */
+    private boolean holdSeats(Booking booking, List<Long> seatIds) {
+        boolean held;
+        try {
+            held = seats.hold(new SeatHoldRequest(booking.getReference(), booking.getFlightInstanceId(),
+                    Set.copyOf(seatIds), settings.paymentWindow().toSeconds()));
+        } catch (ServiceUnavailableException e) {
+            held = false;
+        }
+        if (!held) {
+            log.warn("Seats of booking {} are not held in Redis, the database decides alone",
+                    booking.getReference());
+        }
+        return held;
+    }
+
+    /** Frees the seats at once. If that fails they are free when the time to pay is over. */
+    private void releaseSeats(String reference, List<Long> seatIds) {
+        try {
+            seats.release(reference, seatIds);
+        } catch (RuntimeException e) {
+            log.warn("Seats of booking {} stay held until they expire: {}", reference, e.getMessage());
+        }
+    }
+
+    private static List<Long> seatIdsOf(Booking booking) {
+        return booking.getPassengers().stream().map(Passenger::getSeatInstanceId).toList();
     }
 
     /** What the app needs to open Razorpay checkout. Can be asked again until the booking expires. */
@@ -117,7 +167,8 @@ public class BookingService {
 
     /** Only before it is paid. */
     public BookingResponse cancel(CurrentUser user, Long id) {
-        return change(id, booking -> {
+        List<Long> seatIds = new ArrayList<>();
+        BookingResponse cancelled = change(id, booking -> {
             if (!booking.getUserId().equals(user.id())) {
                 throw notFound(id);
             }
@@ -126,7 +177,10 @@ public class BookingService {
             }
             booking.setStatus(BookingStatus.CANCELLED);
             audit.record(booking, AuditAction.CANCELLED, user, null);
+            seatIds.addAll(seatIdsOf(booking));
         });
+        releaseSeats(cancelled.reference(), seatIds);
+        return cancelled;
     }
 
     /**
@@ -178,19 +232,23 @@ public class BookingService {
             return null;
         }
         // Too late, or an earlier attempt failed: the seats were free for others in the meantime.
-        List<Long> seatIds = booking.getPassengers().stream().map(Passenger::getSeatInstanceId).toList();
-        List<String> taken = bookings.findTakenSeats(seatIds, now);
+        List<String> taken = bookings.findTakenSeats(seatIdsOf(booking), now);
         return taken.isEmpty() ? null : "Paid too late, seat " + String.join(", ", taken) + " is taken";
     }
 
     /** Frees the seats at once. Ignored if the booking was paid or ended in the meantime. */
     public void paymentFailed(Long id, String reason) {
-        change(id, booking -> {
-            if (booking.getStatus() == BookingStatus.PENDING) {
-                booking.setStatus(BookingStatus.FAILED);
-                audit.record(booking, AuditAction.PAYMENT_FAILED, null, reason);
+        List<Long> seatIds = new ArrayList<>();
+        BookingResponse booking = change(id, pending -> {
+            if (pending.getStatus() == BookingStatus.PENDING) {
+                pending.setStatus(BookingStatus.FAILED);
+                audit.record(pending, AuditAction.PAYMENT_FAILED, null, reason);
+                seatIds.addAll(seatIdsOf(pending));
             }
         });
+        if (!seatIds.isEmpty()) {
+            releaseSeats(booking.reference(), seatIds);
+        }
     }
 
     /** What happened to a booking, oldest first. Visible to whoever can see the booking. */

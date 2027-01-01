@@ -1,7 +1,10 @@
 package com.aryan.skyroute.seat.service;
 
+import com.aryan.skyroute.common.dto.SeatHoldRequest;
+import com.aryan.skyroute.common.dto.SeatInstanceResponse;
 import com.aryan.skyroute.common.enums.CabinClassType;
 import com.aryan.skyroute.common.enums.SeatAvailabilityStatus;
+import com.aryan.skyroute.common.exception.BadRequestException;
 import com.aryan.skyroute.common.exception.ConflictException;
 import com.aryan.skyroute.seat.model.CabinClass;
 import com.aryan.skyroute.seat.model.Seat;
@@ -13,14 +16,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.QueryTimeoutException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,7 +36,18 @@ class SeatInstanceServiceTest {
 
     private final SeatInstanceRepository seatInstances = mock(SeatInstanceRepository.class);
     private final SeatMapRepository seatMaps = mock(SeatMapRepository.class);
-    private final SeatInstanceService service = new SeatInstanceService(seatInstances, seatMaps);
+    private final SeatHolds holds = mock(SeatHolds.class);
+    private final SeatInstanceService service = new SeatInstanceService(seatInstances, seatMaps, holds);
+
+    private static SeatInstance seat(Long id, String number, SeatAvailabilityStatus status) {
+        SeatInstance seat = new SeatInstance();
+        seat.setId(id);
+        seat.setFlightInstanceId(100L);
+        seat.setSeatNumber(number);
+        seat.setCabinClass(CabinClassType.ECONOMY);
+        seat.setStatus(status);
+        return seat;
+    }
 
     private static SeatMap map(CabinClassType type, String... numbers) {
         CabinClass cabin = new CabinClass();
@@ -79,6 +98,79 @@ class SeatInstanceServiceTest {
 
         assertThat(List.of(free, blocked)).extracting(SeatInstance::getStatus)
                 .containsOnly(SeatAvailabilityStatus.BOOKED);
+        assertThat(free.getBookedBy()).isEqualTo("K7QX2M");
+        // Sold seats need no hold any more.
+        verify(holds).clear(List.of(1L, 2L));
+    }
+
+    @Test
+    void aSeatThatAnotherBookingHasIsNotHandedOver() {
+        SeatInstance sold = seat(1L, "3A", SeatAvailabilityStatus.BOOKED);
+        sold.setBookedBy("K7QX2M");
+        when(seatInstances.findAllById(List.of(1L))).thenReturn(List.of(sold));
+
+        service.markBooked("ZZ9PLM", List.of(1L));
+        // The same event again changes nothing either.
+        service.markBooked("K7QX2M", List.of(1L));
+
+        assertThat(sold.getBookedBy()).isEqualTo("K7QX2M");
+    }
+
+    @Test
+    void aFreeSeatSomeoneIsPayingForShowsAsHeld() {
+        List<SeatInstance> seats = List.of(seat(1L, "3A", SeatAvailabilityStatus.AVAILABLE),
+                seat(2L, "3B", SeatAvailabilityStatus.AVAILABLE), seat(3L, "3C", SeatAvailabilityStatus.BOOKED));
+        when(seatInstances.findByFlightInstanceIdOrderByRowNumberAscColumnLetterAsc(100L)).thenReturn(seats);
+        // Only free seats are looked up: a booked seat has no hold.
+        when(holds.held(List.of(1L, 2L))).thenReturn(Set.of(2L));
+
+        assertThat(service.list(100L, null)).extracting(SeatInstanceResponse::status).containsExactly(
+                SeatAvailabilityStatus.AVAILABLE, SeatAvailabilityStatus.HELD, SeatAvailabilityStatus.BOOKED);
+        assertThat(service.cabins(100L).getFirst().availableSeats()).isEqualTo(1);
+    }
+
+    @Test
+    void seatsAreHeldInOneOrderForTheTimeToPay() {
+        when(seatInstances.findAllById(Set.of(1L, 2L))).thenReturn(List.of(
+                seat(2L, "3B", SeatAvailabilityStatus.AVAILABLE), seat(1L, "3A", SeatAvailabilityStatus.AVAILABLE)));
+        when(holds.hold(any(), any(), any())).thenReturn(null);
+
+        assertThat(service.hold(new SeatHoldRequest("K7QX2M", 100L, Set.of(1L, 2L), 900))).isTrue();
+
+        verify(holds).hold("K7QX2M", List.of(1L, 2L), Duration.ofMinutes(15));
+    }
+
+    @Test
+    void withoutRedisNothingIsHeldAndTheCallerIsTold() {
+        when(seatInstances.findAllById(Set.of(1L)))
+                .thenReturn(List.of(seat(1L, "3A", SeatAvailabilityStatus.AVAILABLE)));
+        when(holds.hold(any(), any(), any())).thenThrow(new QueryTimeoutException("Redis is down"));
+
+        assertThat(service.hold(new SeatHoldRequest("K7QX2M", 100L, Set.of(1L), 900))).isFalse();
+    }
+
+    @Test
+    void aSeatSomeoneElseHoldsIsNamed() {
+        when(seatInstances.findAllById(Set.of(1L, 2L))).thenReturn(List.of(
+                seat(1L, "3A", SeatAvailabilityStatus.AVAILABLE), seat(2L, "3B", SeatAvailabilityStatus.AVAILABLE)));
+        when(holds.hold("K7QX2M", List.of(1L, 2L), Duration.ofMinutes(15))).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.hold(new SeatHoldRequest("K7QX2M", 100L, Set.of(1L, 2L), 900)))
+                .isInstanceOf(ConflictException.class).hasMessage("Someone else is booking seat 3B");
+    }
+
+    @Test
+    void onlyFreeSeatsOfTheDepartureCanBeHeld() {
+        when(seatInstances.findAllById(Set.of(1L))).thenReturn(List.of(seat(1L, "3A", SeatAvailabilityStatus.BOOKED)));
+        assertThatThrownBy(() -> service.hold(new SeatHoldRequest("K7QX2M", 100L, Set.of(1L), 900)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("3A");
+
+        // A seat of another departure, and a seat that does not exist.
+        assertThatThrownBy(() -> service.hold(new SeatHoldRequest("K7QX2M", 101L, Set.of(1L), 900)))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.hold(new SeatHoldRequest("K7QX2M", 100L, Set.of(9L), 900)))
+                .isInstanceOf(BadRequestException.class);
+        verify(holds, never()).hold(any(), any(), any());
     }
 
     @Test
@@ -90,13 +182,14 @@ class SeatInstanceServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"AVAILABLE, true", "BLOCKED, true", "HELD, false", "BOOKED, false"})
-    void anAirlineCannotBlockATravelersSeat(SeatAvailabilityStatus status, boolean allowed) {
+    @CsvSource({"AVAILABLE, false, true", "BLOCKED, false, true", "AVAILABLE, true, false", "BOOKED, false, false"})
+    void anAirlineCannotBlockATravelersSeat(SeatAvailabilityStatus status, boolean held, boolean allowed) {
         SeatInstance seat = new SeatInstance();
         seat.setAirlineId(3L);
         seat.setSeatNumber("3A");
         seat.setStatus(status);
         when(seatInstances.findById(5L)).thenReturn(Optional.of(seat));
+        when(holds.held(List.of(5L))).thenReturn(held ? Set.of(5L) : Set.of());
         when(seatInstances.saveAndFlush(seat)).thenReturn(seat);
 
         if (allowed) {

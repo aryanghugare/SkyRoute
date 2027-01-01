@@ -92,7 +92,7 @@ flowchart TB
     subgraph platform["Platform"]
         reg["Service Registry (Eureka)"]
         cfg["Config Server (config-repo)"]
-        redis[("Redis<br/>cache · token blacklist")]
+        redis[("Redis<br/>cache · seat holds · token blacklist")]
         pg[("PostgreSQL<br/>one database per service")]
     end
 ```
@@ -116,7 +116,7 @@ flowchart TB
 | location-service | 8082 | `skyroute_location` | — | Cities and airports (IATA, time zone, coordinates) |
 | airline-core-service | 8083 | `skyroute_airline_core` | — | Airlines and their lifecycle, aircraft |
 | flight-ops-service | 8084 | `skyroute_flight_ops` | producer | Flights, schedules, flight instances, flight search |
-| seat-service | 8085 | `skyroute_seat` | consumer | Cabin classes, seat maps, seats per flight instance |
+| seat-service | 8085 | `skyroute_seat` | consumer | Cabin classes, seat maps, seats per flight instance, seat holds in Redis |
 | pricing-service | 8086 | `skyroute_pricing` | — | Fares, fare rules, baggage policies |
 | ancillary-service | 8087 | `skyroute_ancillary` | — | Ancillaries, meals, insurance, per-flight assignments |
 | booking-service | 8088 | `skyroute_booking` | producer + consumer | Bookings, passengers, tickets, analytics |
@@ -235,7 +235,7 @@ Each consumer uses its own consumer group, so every service gets its own copy of
 | Security | Spring Security, JWT (jjwt), BCrypt |
 | Data | PostgreSQL 16 (database per service), Spring Data JPA, JPA Specifications |
 | Messaging | Apache Kafka 4 (KRaft, no ZooKeeper) |
-| Cache | Redis (caching, token blacklist) |
+| Cache | Redis (caching, seat holds, token blacklist) |
 | Payments | Razorpay |
 | Notifications | JavaMail + Thymeleaf HTML templates (Mailpit for local development) |
 | Frontend | React 19, Vite, Redux Toolkit with RTK Query, React Router, Tailwind CSS 4, Radix UI, Formik + Yup, Vitest + Testing Library |
