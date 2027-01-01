@@ -1,3 +1,5 @@
+import { Navigate } from 'react-router'
+
 import { ROLES } from '@/app/session'
 import { Layout } from '@/components/layout/Layout'
 import { RequireRole } from '@/components/layout/RequireRole'
@@ -60,6 +62,19 @@ export const routes = [
               { path: 'extras/:id', lazy: page(() => import('@/features/airline/ExtraForm'), 'ExtraForm') },
               { path: 'sales', lazy: page(() => import('@/features/airline/SalesPage'), 'SalesPage') },
               { path: 'audit', lazy: page(() => import('@/features/airline/AuditPage'), 'AuditPage') },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RequireRole role={ROLES.admin} />,
+        children: [
+          {
+            path: 'admin',
+            lazy: page(() => import('@/features/admin/AdminPage'), 'AdminPage'),
+            children: [
+              { index: true, element: <Navigate to="/admin/airlines" replace /> },
+              { path: 'airlines', lazy: page(() => import('@/features/admin/AirlinesPage'), 'AirlinesPage') },
             ],
           },
         ],
