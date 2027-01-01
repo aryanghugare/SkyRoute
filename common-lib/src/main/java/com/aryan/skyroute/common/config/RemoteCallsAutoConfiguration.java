@@ -3,13 +3,17 @@ package com.aryan.skyroute.common.config;
 import feign.FeignException;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.timelimiter.TimeLimiterConfig;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.http.converter.autoconfigure.ClientHttpMessageConvertersCustomizer;
 import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JCircuitBreakerFactory;
 import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JConfigBuilder;
 import org.springframework.cloud.client.circuitbreaker.Customizer;
 import org.springframework.cloud.openfeign.CircuitBreakerNameResolver;
 import org.springframework.cloud.openfeign.FeignAutoConfiguration;
+import org.springframework.cloud.openfeign.support.FeignHttpMessageConverters;
+import org.springframework.cloud.openfeign.support.HttpMessageConverterCustomizer;
 import org.springframework.context.annotation.Bean;
 
 import java.time.Duration;
@@ -40,5 +44,21 @@ public class RemoteCallsAutoConfiguration {
                 .circuitBreakerConfig(config)
                 .timeLimiterConfig(TimeLimiterConfig.ofDefaults())
                 .build());
+    }
+
+    /**
+     * The converters that read the answers of other services, built here once at startup and shared by all
+     * Feign clients. Spring Cloud OpenFeign 5.0.1 builds them on the first call of each client without a
+     * lock: when two requests made that first call at the same moment, one of them saw an empty list and
+     * failed with "'messageConverters' must not be empty". Later versions build the list under a lock, so
+     * this bean can go once the Spring Cloud version is raised.
+     */
+    @Bean
+    public FeignHttpMessageConverters feignHttpMessageConverters(
+            ObjectProvider<ClientHttpMessageConvertersCustomizer> customizers,
+            ObjectProvider<HttpMessageConverterCustomizer> cloudCustomizers) {
+        FeignHttpMessageConverters converters = new FeignHttpMessageConverters(customizers, cloudCustomizers);
+        converters.getConverters();
+        return converters;
     }
 }

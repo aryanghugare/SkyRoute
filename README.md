@@ -245,9 +245,14 @@ Each consumer uses its own consumer group, so every service gets its own copy of
 
 ## Engineering extensions
 
-Planned to make booking safe under load:
+What makes booking safe under load.
 
-- **No double-booking:** temporary seat holds in Redis (atomic, with a time limit) plus optimistic locking (`@Version`) and a unique constraint in PostgreSQL, proven by a concurrency test with hundreds of parallel requests for the same seat.
+Done:
+
+- **No double-booking:** while a traveler pays, the seats are held in Redis. Taking the seats of a booking is one Lua script, so a booking gets all of its seats or none, and a hold ends by itself when the 15 minutes to pay are over. The database still decides: booking-service locks the departure (`pg_advisory_xact_lock`) and checks the seats inside the same transaction, and a seat row has a version (`@Version`), so two changes at the same moment cannot both win. If Redis is down, booking goes on with the database alone. Two tests send 500 requests for the same seat at the same moment, one against a real Redis and one against a real PostgreSQL with the holds switched off: exactly one request gets the seat. Both use Testcontainers and are skipped on a machine without Docker.
+
+Planned:
+
 - **Idempotent payments:** Razorpay verification and webhooks that can be retried or delivered twice without confirming a booking twice (signature check, event de-duplication).
 - **Transactional outbox:** database changes and their Kafka events cannot get out of step.
 - **Tests:** integration tests with Testcontainers (PostgreSQL, Kafka, Redis) and CI with GitHub Actions.
@@ -274,7 +279,8 @@ Results will be added here only once they are implemented and measured.
 - [x] Frontend: booking with seat map and extras, Razorpay checkout, e-ticket PDF, my bookings and profile
 - [x] Frontend: airline dashboard with aircraft, cabins and seat maps, flights, fares, schedules and departures, meals, extras with insurance, sales and audit log
 - [x] Frontend: admin dashboard with airline approval, cities and airports
-- [ ] Engineering extensions, tests and CI
+- [x] Seat holds in Redis, and 500 requests at once for one seat as a test
+- [ ] Idempotent payments, transactional outbox, integration tests and CI
 - [ ] Docker images for the whole stack, measured numbers, diagrams and demo
 
 ---

@@ -1,0 +1,7 @@
+# For tests: no config server, every setting a test needs is set in the test itself.
+spring:
+  application:
+    name: booking-service
+  cloud:
+    config:
+      enabled: false
