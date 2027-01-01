@@ -1,5 +1,3 @@
-import { Navigate } from 'react-router'
-
 import { ROLES } from '@/app/session'
 import { Layout } from '@/components/layout/Layout'
 import { RequireRole } from '@/components/layout/RequireRole'
@@ -73,8 +71,14 @@ export const routes = [
             path: 'admin',
             lazy: page(() => import('@/features/admin/AdminPage'), 'AdminPage'),
             children: [
-              { index: true, element: <Navigate to="/admin/airlines" replace /> },
+              { index: true, lazy: page(() => import('@/features/admin/Overview'), 'Overview') },
               { path: 'airlines', lazy: page(() => import('@/features/admin/AirlinesPage'), 'AirlinesPage') },
+              { path: 'cities', lazy: page(() => import('@/features/admin/CitiesPage'), 'CitiesPage') },
+              { path: 'cities/new', lazy: page(() => import('@/features/admin/CityForm'), 'CityForm') },
+              { path: 'cities/:id', lazy: page(() => import('@/features/admin/CityForm'), 'CityForm') },
+              { path: 'airports', lazy: page(() => import('@/features/admin/AirportsPage'), 'AirportsPage') },
+              { path: 'airports/new', lazy: page(() => import('@/features/admin/AirportForm'), 'AirportForm') },
+              { path: 'airports/:id', lazy: page(() => import('@/features/admin/AirportForm'), 'AirportForm') },
             ],
           },
         ],

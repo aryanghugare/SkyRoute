@@ -1,9 +1,8 @@
-import { useEffect, useRef } from 'react'
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/Notice'
-import { cn } from '@/lib/cn'
+import { SectionTabs } from '@/components/ui/SectionTabs'
 import { errorMessage } from '@/lib/errors'
 import { useTitle } from '@/lib/useTitle'
 
@@ -26,12 +25,6 @@ const SECTIONS = [
   { to: '/airline/audit', label: 'Audit log' },
 ]
 
-const tabStyle = ({ isActive }) =>
-  cn(
-    'hover:text-sky -mb-px flex h-11 items-center border-b-2 px-3 font-bold whitespace-nowrap',
-    isActive ? 'border-sky text-sky' : 'text-muted border-transparent',
-  )
-
 /**
  * Where an airline account works. Until the airline is approved there is one page only: register,
  * then see how the application stands. After that its sections open up.
@@ -43,11 +36,6 @@ export function AirlinePage() {
   const registered = airline && error?.status !== 404
   const approved = registered && airline.status === 'ACTIVE'
   useTitle(approved ? airline.name : 'My airline')
-  const tabs = useRef(null)
-  useEffect(() => {
-    // The tabs do not all fit on a phone, so bring the open one into view.
-    tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
-  }, [pathname, approved])
   if (isLoading) {
     return (
       <div className="wrap max-w-3xl py-8" aria-busy>
@@ -62,13 +50,7 @@ export function AirlinePage() {
         <p className="text-muted text-[0.9375rem] font-bold">
           {airline.name} <span className="font-data">{airline.iataCode}</span>
         </p>
-        <nav ref={tabs} aria-label="Airline" className="border-line mt-1 flex gap-2 overflow-x-auto border-b">
-          {SECTIONS.map(({ to, label, end }) => (
-            <NavLink key={to} to={to} end={end} className={tabStyle}>
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        <SectionTabs label="Airline" sections={SECTIONS} />
         <div className="pt-8 pb-6">
           <Outlet context={airline} />
         </div>
