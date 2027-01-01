@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
 import { Button } from '@/components/ui/Button'
@@ -19,6 +20,10 @@ const SECTIONS = [
   { to: '/airline/fares', label: 'Fares' },
   { to: '/airline/schedules', label: 'Schedules' },
   { to: '/airline/departures', label: 'Departures' },
+  { to: '/airline/meals', label: 'Meals' },
+  { to: '/airline/extras', label: 'Extras' },
+  { to: '/airline/sales', label: 'Sales' },
+  { to: '/airline/audit', label: 'Audit log' },
 ]
 
 const tabStyle = ({ isActive }) =>
@@ -38,6 +43,11 @@ export function AirlinePage() {
   const registered = airline && error?.status !== 404
   const approved = registered && airline.status === 'ACTIVE'
   useTitle(approved ? airline.name : 'My airline')
+  const tabs = useRef(null)
+  useEffect(() => {
+    // The tabs do not all fit on a phone, so bring the open one into view.
+    tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [pathname, approved])
   if (isLoading) {
     return (
       <div className="wrap max-w-3xl py-8" aria-busy>
@@ -52,7 +62,7 @@ export function AirlinePage() {
         <p className="text-muted text-[0.9375rem] font-bold">
           {airline.name} <span className="font-data">{airline.iataCode}</span>
         </p>
-        <nav aria-label="Airline" className="border-line mt-1 flex gap-2 overflow-x-auto border-b">
+        <nav ref={tabs} aria-label="Airline" className="border-line mt-1 flex gap-2 overflow-x-auto border-b">
           {SECTIONS.map(({ to, label, end }) => (
             <NavLink key={to} to={to} end={end} className={tabStyle}>
               {label}

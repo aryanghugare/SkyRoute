@@ -90,3 +90,42 @@ export const BENEFITS = [
   ['partialRefund', 'Partial refund'],
   ['fullRefund', 'Full refund'],
 ]
+
+export const EXTRA_TYPE = {
+  BAGGAGE: 'Baggage',
+  TRAVEL_PROTECTION: 'Insurance',
+  SPECIAL_SERVICE: 'Special service',
+  UPGRADE: 'Upgrade',
+}
+
+export const COVERAGE_TYPE = {
+  BAGGAGE_LOSS: 'Lost baggage',
+  BAGGAGE_DELAY: 'Delayed baggage',
+  PERSONAL_ACCIDENT: 'Personal accident',
+  TRIP_DELAY: 'Delayed trip',
+  TRIP_CANCELLATION: 'Cancelled trip',
+  MISSED_CONNECTION: 'Missed connection',
+  DIVERTED_FLIGHT: 'Diverted flight',
+  FREE_DATE_CHANGE: 'Free date change',
+  ZERO_CANCELLATION: 'Cancellation at no cost',
+  EMERGENCY_ASSISTANCE: 'Emergency assistance',
+  TRAVEL_DOCUMENT_LOSS: 'Lost travel documents',
+  MEDICAL_EMERGENCY: 'Medical emergency',
+}
+
+/** What the audit log can say happened to a booking. */
+export const AUDIT_ACTION = {
+  CREATED: { label: 'Created', tone: 'quiet' },
+  CONFIRMED: { label: 'Confirmed', tone: 'good' },
+  PAYMENT_FAILED: { label: 'Payment failed', tone: 'bad' },
+  EXPIRED: { label: 'Expired', tone: 'quiet' },
+  CANCELLED: { label: 'Cancelled', tone: 'bad' },
+  REFUND_DUE: { label: 'Refund due', tone: 'bad' },
+  TICKET_USED: { label: 'Ticket used', tone: 'todo' },
+}
+
+export const ACTOR = {
+  ROLE_CUSTOMER: 'Traveler',
+  ROLE_AIRLINE_OWNER: 'Airline',
+  ROLE_SYSTEM_ADMIN: 'Admin',
+}

@@ -272,7 +272,7 @@ Results will be added here only once they are implemented and measured.
 - [x] Booking saga end to end with late payments and audit log, notification-service, one Swagger page, Postman collection
 - [x] Frontend: accounts, flight search with filters and fare details, airline registration
 - [x] Frontend: booking with seat map and extras, Razorpay checkout, e-ticket PDF, my bookings and profile
-- [x] Frontend: airline dashboard with aircraft, cabins and seat maps, flights, fares, schedules and departures
+- [x] Frontend: airline dashboard with aircraft, cabins and seat maps, flights, fares, schedules and departures, meals, extras with insurance, sales and audit log
 - [ ] Frontend: admin dashboard
 - [ ] Engineering extensions, tests and CI
 - [ ] Docker images for the whole stack, measured numbers, diagrams and demo

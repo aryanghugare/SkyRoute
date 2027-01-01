@@ -70,3 +70,7 @@ export function addDays(date, days) {
   moved.setUTCDate(moved.getUTCDate() + days)
   return moved.toISOString().slice(0, 10)
 }
+
+/** Feb 2027, from 2027-02 */
+export const monthYear = (month) =>
+  new Intl.DateTimeFormat(LOCALE, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(asDate(`${month}-01`))

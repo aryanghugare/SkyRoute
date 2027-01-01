@@ -1,3 +1,5 @@
+import { useId } from 'react'
+
 import { cn } from '@/lib/cn'
 
 export const controlStyle =
@@ -5,7 +7,9 @@ export const controlStyle =
   'placeholder:text-muted focus-visible:outline-offset-0 aria-invalid:border-danger aria-invalid:border-2'
 
 /** Label, hint and error around one control. children gets the props that connect them. */
-export function Field({ id, label, hint, error, optional = false, className, children }) {
+export function Field({ id: name, label, hint, error, optional = false, className, children }) {
+  // Two forms on one page can both have a field called name, and an id has to be the only one on the page.
+  const id = `${name}-${useId()}`
   const note = error || hint
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
